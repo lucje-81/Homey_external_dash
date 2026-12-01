@@ -19,6 +19,8 @@ import { sensorStyle } from '../widgets/sensors.js';
 import { state } from '../state.js';
 import { WIDGET_MODES, canChooseWidgetMode, saveWidgetMode, widgetMode } from '../widget-modes.js';
 import { zoneIcon, zoneOrder } from '../zones.js';
+import { ZONE_ICONS } from '../icons.js';
+import { t } from '../i18n.js';
 
 const MODES = {
   sandboxed: {
@@ -115,6 +117,52 @@ const KINDS = {
     items: () => Object.values(state.data.variables ?? {}),
     groups: (items) => [{ items: items.sort(byName) }],
   },
+  // Added in this fork: zones, sensor readings and zone controls, for the zone, sensor and zone control widgets.
+  zones: {
+    needs: ['zones'],
+    items: () => Object.values(state.data.zones ?? {}),
+    // In the zone tree's order (home, then each floor and its rooms), not alphabetically.
+    groups: (items) => {
+      const shown = new Set(items.map((zone) => zone.id));
+      const ordered = Object.values(state.data.zones ?? {}).filter((zone) => zone.parent == null)
+        .flatMap((zone) => zoneOrder(zone.id)).filter((zone) => shown.has(zone.id));
+      return [{ items: [...ordered, ...items.filter((zone) => !ordered.includes(zone))] }];
+    },
+    icon: (zone) => zoneIcon(zone, true),
+  },
+  sensors: {
+    needs: ['devices', 'zones'],
+    // One entry per reading: "device id:capability id", as the Homey app stores them.
+    items: () => Object.values(state.data.devices ?? {}).flatMap((device) => Object.values(device.capabilitiesObj ?? {})
+      .filter((capability) => capability?.id && capability.getable !== false
+        && (/^(measure|alarm|meter)_/.test(capability.id) || (capability.setable !== true && capability.type !== 'boolean')))
+      .map((capability) => ({
+        id: `${device.id}:${capability.id}`,
+        name: `${capability.title ?? capability.id} · ${device.name}`,
+        zone: device.zone,
+        capabilityId: capability.id,
+        value: capability.value,
+      }))),
+    groups: (items) => zoneGroups(items, (item) => item.zone),
+    icon: (item, className) => {
+      const style = sensorStyle(item.capabilityId, item.value);
+      const icon = maskIcon(style.icon, className);
+      icon.style.color = style.color;
+      return icon;
+    },
+  },
+  zoneControls: {
+    needs: ['zones', 'devices'],
+    // One entry per zone and aspect: "zone id:kind", as the Homey app stores them.
+    items: () => Object.values(state.data.zones ?? {}).flatMap((zone) => ZONE_CONTROL_KINDS.map(([kind, title]) => ({
+      id: `${zone.id}:${kind}`,
+      name: `${t(title)} · ${zone.name}`,
+      zone: zone.id,
+      kind,
+    }))),
+    groups: (items) => zoneGroups(items, (item) => item.zone),
+    icon: (item) => svgIcon(ZONE_ICONS[item.kind] ?? '', 'ws-item-glyph'),
+  },
   dashboards: {
     needs: [],
     items: () => Object.values(state.dashboards),
@@ -126,6 +174,11 @@ const KINDS = {
 const isLight = (device) => isClass(device, 'light');
 const isSpeaker = (device) => isClass(device, 'speaker') || device.capabilities?.includes('speaker_playing');
 const has = (...capabilities) => (device) => capabilities.some((capability) => device.capabilities?.includes(capability));
+
+const ZONE_CONTROL_KINDS = [
+  ['lights', 'Lights'], ['activity', 'Activity'], ['speakers', 'Speakers'], ['energy', 'Energy'], ['climate', 'Climate'],
+  ['batteries', 'Batteries'],
+];
 
 // The built-in widgets whose settings are a pick, in the form the Homey app stores them: key (in widget.data), one
 // id (scalar) or a list, reorder (the widget shows them in that order), named (the app names the widget after the
@@ -143,6 +196,14 @@ const BUILT_IN = {
   moods_custom: { kind: 'moods', key: 'moodIds', one: 'Mood', many: 'Moods', reorder: true },
   logic_variables: { kind: 'variables', key: 'variableIds', one: 'Variable', many: 'Variables', reorder: true },
   dashboards_shortcuts: { kind: 'dashboards', key: 'dashboardIds', one: 'Dashboard', many: 'Dashboards', reorder: true },
+  // Added in this fork; their other settings are on the widget's page (renderExtra).
+  devices_zone: { kind: 'zones', key: 'zoneId', scalar: true, one: 'Zone', named: true },
+  moods_zone: { kind: 'zones', key: 'zoneId', scalar: true, one: 'Zone', named: true },
+  light_zones: { kind: 'zones', key: 'zoneId', scalar: true, one: 'Zone', named: true },
+  device_camera_snapshot: { kind: 'devices', key: 'cameraId', scalar: true, one: 'Camera', filter: (device) => device.images?.length > 0, named: true },
+  device_camera_live: { kind: 'devices', key: 'deviceId', scalar: true, one: 'Camera', filter: (device) => device.videos?.length > 0, named: true },
+  sensors_selection: { kind: 'sensors', key: 'capabilitiesIds', one: 'Sensor', many: 'Sensors', reorder: true },
+  zone_controls: { kind: 'zoneControls', key: 'controls', one: 'Control', many: 'Controls', reorder: true },
 };
 
 // The line chart's time spans by tab, as the Homey app offers them; the tab is stored as scale, the span as resolution.
@@ -472,6 +533,55 @@ export async function openWidgetSettings(dashboardId, widget, name, options = {}
     });
   };
 
+  // Settings of the widgets this fork added (beyond their pick), in the form the widgets read them.
+  const renderExtra = (root) => {
+    const setData = (key, value) => {
+      draft.data[key] = value;
+    };
+    if (widget.type === 'devices_zone') {
+      const group = section(root, 'Options');
+      switchRow(group, 'Include sub-zones', dataValue('subzones') !== false, (on) => setData('subzones', on));
+      switchRow(group, 'Hide hidden devices', dataValue('hideHiddenDevices') === true, (on) => setData('hideHiddenDevices', on));
+    }
+    if (widget.type === 'device_camera_live') {
+      switchRow(section(root, 'Options'), 'Play automatically', dataValue('autoplay') !== false, (on) => setData('autoplay', on));
+    }
+    if (widget.type === 'web_frame') {
+      const group = section(root, 'Web page');
+      const field = (label, value, onInput, attributes = {}) => {
+        const row = el('label', 'ws-row ws-field');
+        const input = el('input', 'ws-field-input');
+        Object.assign(input, attributes);
+        input.value = value ?? '';
+        input.addEventListener('input', () => onInput(input.value));
+        row.append(el('span', 'ws-label', label), input);
+        group.append(row);
+        return input;
+      };
+      field('Address', dataValue('url'), (value) => setData('url', value.trim()), { type: 'url', placeholder: 'https://…', autocomplete: 'off' });
+      const height = dataValue('height') ?? { type: 1, value: 200 };
+      field('Height', height.value, (value) => setData('height', { ...height, type: 1, value: value.trim() }), { inputMode: 'decimal', placeholder: '200 of 16:9' });
+      hint(root, 'Height: in the units of a column 360 wide (200 is a little over half as high as wide), or a ratio such as 16:9.');
+      const options = section(root, 'Options');
+      switchRow(options, 'Scrolling', dataValue('scrollEnabled') === true, (on) => setData('scrollEnabled', on));
+      const refresh = { enabled: false, interval: 60, ...(dataValue('refresh') ?? {}) };
+      switchRow(options, 'Refresh', refresh.enabled === true, (on) => {
+        refresh.enabled = on;
+        setData('refresh', { ...refresh });
+      });
+      const interval = el('label', 'ws-row ws-field');
+      const seconds = el('input', 'ws-field-input');
+      seconds.inputMode = 'numeric';
+      seconds.value = refresh.interval ?? 60;
+      seconds.addEventListener('input', () => {
+        refresh.interval = Math.max(10, Number(seconds.value) || 60);
+        setData('refresh', { ...refresh });
+      });
+      interval.append(el('span', 'ws-label', 'Every (seconds)'), seconds);
+      options.append(interval);
+    }
+  };
+
   const renderMain = (root) => {
     if (!canEditDashboards()) root.append(el('p', 'ws-banner', NO_EDIT_PERMISSION));
     if (definition) {
@@ -508,6 +618,7 @@ export async function openWidgetSettings(dashboardId, widget, name, options = {}
       group.append(input);
       renderNoteColors(section(root, 'Color'));
     }
+    renderExtra(root);
     if (widget.type === 'insights_chart_line') renderChart(root);
     if (isTimeline) renderTimeline(section(root));
     if (definition?.settings?.length) {
@@ -1019,6 +1130,10 @@ export async function openWidgetSettings(dashboardId, widget, name, options = {}
   // ----- Saving -----
 
   const save = async () => {
+    if (creating && pick?.single && draft.picks.length === 0) return toast(`Select ${pick.one}`);
+    if (widget.type === 'web_frame' && !/^https?:\/\/\S+$/.test(String(dataValue('url') ?? '').trim())) {
+      return toast('Only http and https pages can be shown.');
+    }
     const title = draft.title.trim();
     const titleChanged = draft.titleHidden !== (widget.titleHidden === true) || title !== (widget.title ?? '');
     const changed = Object.keys(draft.settings).filter((id) => !sameValue(draft.settings[id], saved[id]));
@@ -1049,7 +1164,7 @@ export async function openWidgetSettings(dashboardId, widget, name, options = {}
             target.data[pick.key] = pick.scalar ? (draft.picks[0] ?? null) : draft.picks;
             // Named after what it shows, it takes the new pick's name, unless it was renamed.
             const item = KINDS[pick.kind].items().find((candidate) => candidate.id === draft.picks[0]);
-            if (pick.named && item && !target.titleModified && target.title != null && title === (widget.title ?? '')) {
+            if (pick.named && item && !target.titleModified && (creating || target.title != null) && title === (widget.title ?? '')) {
               target.title = nameOf(item);
             }
           }

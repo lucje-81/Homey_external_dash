@@ -382,11 +382,21 @@ let widgetModes = readJson('widget-modes.json', {});
 // images, scripts and links still load from the original site (<base href>).
 
 function homeyGet(pathname) {
+  return homeyRequest('GET', pathname);
+}
+
+function homeyRequest(method, pathname, body) {
   return new Promise((resolve, reject) => {
     const url = new URL(pathname, config.homeyUrl);
     const client = url.protocol === 'https:' ? https : http;
-    const req = client.get(url, {
-      headers: { Authorization: `Bearer ${config.token}`, Accept: 'application/json' },
+    const payload = body == null ? null : JSON.stringify(body);
+    const req = client.request(url, {
+      method,
+      headers: {
+        Authorization: `Bearer ${config.token}`,
+        Accept: 'application/json',
+        ...(payload ? { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(payload) } : {}),
+      },
       rejectUnauthorized: !config.insecureTls,
       timeout: 15000,
     }, (res) => {
@@ -396,7 +406,7 @@ function homeyGet(pathname) {
         const text = Buffer.concat(chunks).toString('utf8');
         if (res.statusCode >= 400) return reject(new Error(`Homey ${res.statusCode}: ${text.slice(0, 200)}`));
         try {
-          resolve(JSON.parse(text));
+          resolve(text ? JSON.parse(text) : null);
         } catch (error) {
           reject(error);
         }
@@ -404,6 +414,7 @@ function homeyGet(pathname) {
     });
     req.on('timeout', () => req.destroy(new Error('timeout')));
     req.on('error', reject);
+    req.end(payload ?? undefined);
   });
 }
 
@@ -511,6 +522,7 @@ const ALL_SCREENS = 'all';
 let screens = readJson('screens.json', {}); // id → { name, lastSeen }
 const highlights = new Map(); // screen id or 'all' → highlight
 const highlightTimers = new Map(); // highlight id → timer
+const onCloseFlows = new Map(); // highlight id → flow to start when it is closed (onclose)
 
 const flowKey = (() => {
   if (process.env.FLOW_KEY) return process.env.FLOW_KEY.trim();
@@ -580,14 +592,44 @@ async function findWidget(dashboard, value) {
   return found;
 }
 
+// A flow by id or name, standard or advanced. It must be one that can be started (in a standard flow: the card
+// "This flow is started" as its trigger), which needs the homey.flow.start permission on the key.
+async function findFlow(value) {
+  const [flows, advanced] = await Promise.all([
+    homeyGet('/api/manager/flow/flow').catch(() => ({})),
+    homeyGet('/api/manager/flow/advancedflow').catch(() => ({})),
+  ]);
+  const all = [
+    ...Object.values(flows ?? {}).map((flow) => ({ ...flow, advanced: false })),
+    ...Object.values(advanced ?? {}).map((flow) => ({ ...flow, advanced: true })),
+  ];
+  const wanted = norm(value);
+  const flow = all.find((candidate) => candidate.id === value) ?? all.find((candidate) => norm(candidate.name) === wanted);
+  if (flow == null) throw Object.assign(new Error(`Geen flow "${value}" gevonden (of de API-sleutel mag flows niet lezen).`), { status: 404 });
+  if (flow.triggerable === false) throw Object.assign(new Error(`De flow "${flow.name}" kan niet gestart worden: geef hem als trigger "Deze flow is gestart".`), { status: 400 });
+  return { id: flow.id, name: flow.name, advanced: flow.advanced };
+}
+
+function runFlow(flow, why) {
+  const kind = flow.advanced ? 'advancedflow' : 'flow';
+  homeyRequest('POST', `/api/manager/flow/${kind}/${encodeURIComponent(flow.id)}/trigger`, {})
+    .then(() => log(`Flow "${flow.name}" gestart (${why})`))
+    .catch((error) => log(`Flow "${flow.name}" starten mislukt: ${error.message}`));
+}
+
 function closeHighlight(id, closedBy) {
   const closing = [...highlights].filter(([, highlight]) => highlight.id === id);
   if (closing.length === 0) return false;
   for (const [screenId] of closing) highlights.delete(screenId);
   clearTimeout(highlightTimers.get(id));
   highlightTimers.delete(id);
-  log(`Uitlichten van ${closing[0][1].name} gesloten (${closedBy})`);
+  const closed = closing[0][1];
+  log(`Uitlichten van ${closed.name} gesloten (${closedBy})`);
   announceHighlights();
+  // Closed on a screen or by its timer (not by a flow, which knows already): start the flow given with onclose.
+  const flow = onCloseFlows.get(id);
+  onCloseFlows.delete(id);
+  if (flow && closedBy !== 'flow') runFlow(flow, `uitlichten gesloten: ${closedBy === 'screen' ? 'op een scherm' : 'na de tijd'}`);
   return true;
 }
 
@@ -603,6 +645,7 @@ async function flowHighlight(params) {
   const target = screenTarget(params.get('screen'));
   const dashboard = await findDashboard(params.get('dashboard'));
   const { widget, name } = await findWidget(dashboard, params.get('widget'));
+  const onClose = params.get('onclose') ? await findFlow(params.get('onclose')) : null;
   const highlight = {
     id: crypto.randomBytes(8).toString('hex'),
     target,
@@ -626,11 +669,13 @@ async function flowHighlight(params) {
       highlightTimers.delete(id);
     }
   }
+  for (const id of [...onCloseFlows.keys()]) if (!still.has(id)) onCloseFlows.delete(id);
+  if (onClose) onCloseFlows.set(highlight.id, onClose);
   const seconds = Number(params.get('seconds'));
   if (seconds > 0) highlightTimers.set(highlight.id, setTimeout(() => closeHighlight(highlight.id, 'timer'), Math.min(seconds, 86400) * 1000));
   log(`Flow: ${name} uitgelicht op ${target === ALL_SCREENS ? 'alle schermen' : screens[target].name}`);
   announceHighlights();
-  return { ok: true, widget: name, dashboard: dashboard.name };
+  return { ok: true, widget: name, dashboard: dashboard.name, ...(onClose ? { onclose: onClose.name } : {}) };
 }
 
 function flowCloseHighlight(params) {

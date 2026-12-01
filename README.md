@@ -82,8 +82,8 @@ curl -H "Authorization: Bearer <sleutel>" <HOMEY_URL>/api/manager/system/
 - **Bewerken:** *Bewerken* rechtsboven. Elke widget krijgt een menu (•••) om hem te verplaatsen, in te stellen of te
   verwijderen; onder elke kolom staat *Widget toevoegen* en een prullenbak (alleen voor een lege kolom), naast de laatste
   kolom *Kolom toevoegen*. Dashboards aanmaken, hernoemen en verwijderen doe je via de naam linksboven. Alles wordt
-  meteen op je Homey bewaard en is dus ook in de Homey-app te zien. Zones, camera's, webpagina's, sensoren en
-  zonebediening voeg je (nog) toe in de Homey-app; hun instellingen wijzig je daar ook.
+  meteen op je Homey bewaard en is dus ook in de Homey-app te zien. Alle soorten widgets kunnen toegevoegd en ingesteld
+  worden, ook zones, zonebediening, sensoren, camera's en webpagina's.
 - **App-widgets** draaien standaard afgeschermd: ze kunnen niets buiten hun eigen app bereiken. Werkt een widget niet
   goed, open dan *Bewerken* → widget → *Widget bewerken* en kies hoe hij draait:
   - **Afgeschermd** (standaard): veiligst.
@@ -129,20 +129,23 @@ De **flow-sleutel** staat bij het starten in het logboek (`docker compose logs |
 - `dashboard`: naam of id. `widget`: de titel van de widget, of de naam van het apparaat of de zone die hij toont.
 - `screen`: de naam van een scherm, of `all` (standaard).
 - `size`: `large` (standaard, met rand) of `fullscreen`. `seconds`: na hoeveel seconden het vanzelf sluit (leeg = blijft).
+- `onclose`: de naam van een flow die start wanneer iemand het uitlichten op een scherm sluit, of wanneer de tijd om is.
+  Geef die flow als trigger *Deze flow is gestart*; de API-sleutel heeft dan ook het recht om flows te starten nodig.
 - Een fout (onbekend dashboard, widget of scherm) geeft een melding met wat er wel bestaat.
 - Wie op een scherm het uitlichten sluit, sluit het op alle schermen.
 
 ## Wat (nog) niet werkt
 
-- Zones, camera's, webpagina's, sensoren en zonebediening als **nieuwe** widget toevoegen, en de instellingen van die
-  widgets wijzigen: dat doe je in de Homey-app.
+- Een flow sturen gebeurt met een HTTP-verzoek (zie hierboven), niet met eigen flowkaarten zoals in de app-versie.
 - De widget met dynamische stroomprijzen is niet getest.
-- Een flow starten wanneer iemand een uitgelichte widget sluit (de app-versie heeft daar een kaart voor).
-- De pictogrammen van de bedieningen zijn eigen tekeningen, niet die van Athom.
+- Bij een zone-widget kies je de zone en de opties; de filter op apparaatsoorten neemt hij over zoals hij in de
+  Homey-app ingesteld is (standaard: alle).
+- Webpagina's waarvoor je moet inloggen, werken via de server meestal niet.
+- De pictogrammen van de nieuwe bedieningen zijn eigen tekeningen, niet die van Athom.
 
 Het formaat van de dashboards is niet officieel gedocumenteerd door Athom. Een Homey-update kan dus iets veranderen.
-Nieuwe widgets en notitieteksten worden bewaard zoals de Homey-app ze verwacht, maar controleer de eerste keer of ze in
-de Homey-app goed verschijnen.
+Nieuwe widgets en notitieteksten worden bewaard zoals de Homey-app ze verwacht (afgeleid uit hoe de widgets ze lezen),
+maar controleer de eerste keer of ze in de Homey-app goed verschijnen.
 
 ## Bijwerken
 

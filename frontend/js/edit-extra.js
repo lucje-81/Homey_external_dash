@@ -20,13 +20,14 @@ export function uuid() {
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
 }
 
-// The built-in widgets that can be added here: those whose settings this page can set (sheets/widget-settings.js).
-// The others (zones, cameras, web frame, sensors, zone controls) are added in the Homey app.
+// Every built-in widget type, by group; their settings are set in sheets/widget-settings.js.
 const ADDABLE = [
-  ['Devices', ['devices_custom', 'devices_favorites', 'light_device', 'light_group', 'thermostat', 'device_speaker_large', 'device_speaker_small', 'batteries_devices', 'batteries_device_low']],
+  ['Devices', ['devices_custom', 'devices_favorites', 'light_device', 'light_group', 'thermostat', 'device_speaker_large', 'device_speaker_small', 'sensors_selection', 'batteries_devices', 'batteries_device_low']],
+  ['Zones', ['devices_zone', 'light_zones', 'moods_zone', 'zone_controls']],
+  ['Cameras', ['device_camera_snapshot', 'device_camera_live']],
   ['Flows and moods', ['flows_custom', 'flows_favorites', 'moods_custom', 'moods_favorites', 'logic_variables']],
   ['Information', ['insights_chart_line', 'energy_usage', 'energy_dynamic_prices', 'weather', 'weather_forecast', 'notifications_timeline_large', 'notifications_timeline_small', 'users_avatars']],
-  ['Other', ['note', 'dashboards_shortcuts']],
+  ['Other', ['note', 'web_frame', 'dashboards_shortcuts']],
 ];
 
 // What a new built-in widget starts with in its data: an empty pick, a note's colour.
@@ -39,6 +40,14 @@ const DATA_DEFAULTS = {
   logic_variables: { variableIds: [] },
   dashboards_shortcuts: { dashboardIds: [] },
   note: { color: 'yellow' },
+  sensors_selection: { capabilitiesIds: [] },
+  zone_controls: { controls: [] },
+  devices_zone: { zoneId: null, deviceClasses: null, subzones: true, hideHiddenDevices: false },
+  moods_zone: { zoneId: null },
+  light_zones: { zoneId: null },
+  device_camera_snapshot: { cameraId: null },
+  device_camera_live: { deviceId: null, autoplay: true },
+  web_frame: { url: '', height: { type: 1, value: 200 }, scrollEnabled: false, scrollPosition: 0, refresh: { enabled: false, interval: 60 } },
 };
 
 function newWidget(type, extra = {}) {
@@ -149,7 +158,6 @@ export async function openAddWidget(dashboardId, column) {
       }
     }
     if (list.childElementCount === 0) list.append(el('p', 'ws-hint', t('Nothing found.')));
-    list.append(el('p', 'ws-hint', t('Zones, cameras, web frames, sensors and zone controls are added in the Homey app.')));
   };
   input.addEventListener('input', draw);
   draw();

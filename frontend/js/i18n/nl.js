@@ -312,6 +312,30 @@ export const NL = {
   'A Homey flow can show a dashboard or highlight a widget on this screen by this name (see the README, "Flows").':
     'Een Homey-flow kan op dit scherm een dashboard tonen of een widget uitlichten via deze naam (zie de README, "Flows").',
 
+  // Nieuwe widgetinstellingen (zones, camera's, sensoren, zonebediening, webpagina)
+  Zone: 'Zone',
+  Camera: 'Camera',
+  Cameras: 'Camera’s',
+  Sensor: 'Sensor',
+  Control: 'Bediening',
+  Controls: 'Bedieningen',
+  Activity: 'Activiteit',
+  Options: 'Opties',
+  'Include sub-zones': 'Ook subzones',
+  'Hide hidden devices': 'Verborgen apparaten verbergen',
+  'Play automatically': 'Automatisch afspelen',
+  'Web page': 'Webpagina',
+  Address: 'Adres',
+  Height: 'Hoogte',
+  Scrolling: 'Scrollen',
+  Refresh: 'Vernieuwen',
+  'Every (seconds)': 'Elke (seconden)',
+  Rename: 'Hernoemen',
+  'Height: in the units of a column 360 wide (200 is a little over half as high as wide), or a ratio such as 16:9.':
+    'Hoogte: in eenheden van een kolom die 360 breed is (200 is iets meer dan half zo hoog als breed), of een verhouding zoals 16:9.',
+  'Widgets can only call their own API': 'Widgets kunnen alleen hun eigen API aanroepen',
+  'Homey no longer accepts the key this browser had. Pair it again.': 'Homey aanvaardt de sleutel van deze browser niet meer. Koppel hem opnieuw.',
+
   // Flow-koppeling (highlight.js)
   'Highlight a widget': 'Widget uitlichten',
   'Show a dashboard': 'Dashboard tonen',

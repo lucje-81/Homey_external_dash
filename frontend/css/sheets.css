@@ -421,3 +421,8 @@ textarea.ws-input { min-height: 140px; resize: vertical; }
 
 .sheet-media { width: min(420px, 100%); }
 .ws-note-text { resize: vertical; min-height: 110px; line-height: 1.4; }
+/* A labelled input on one row (web page widget settings). */
+.ws-field { gap: 12px; cursor: text; }
+.ws-field .ws-label { flex: none; }
+.ws-field-input { flex: 1; min-width: 0; border: 0; background: none; color: var(--text-primary); font: inherit; font-size: 17px; text-align: right; outline: none; }
+.ws-field-input::placeholder { color: var(--text-secondary); }
