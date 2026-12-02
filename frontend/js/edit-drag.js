@@ -120,7 +120,6 @@ function finish(commit) {
   removeEventListener('pointermove', onMove);
   removeEventListener('pointerup', onUp);
   removeEventListener('pointercancel', onCancel);
-  removeEventListener('touchmove', onTouchMove);
   removeEventListener('keydown', onKey);
   if (!current.started) return;
   suppressClick = true;
@@ -159,8 +158,13 @@ function onMove(event) {
     return;
   }
   event.preventDefault();
-  moveGhost(event.clientX, event.clientY);
-  drag.target = dropTarget(event.clientX, event.clientY);
+  follow(event.clientX, event.clientY);
+}
+
+function follow(x, y) {
+  drag.pointer = { x, y };
+  moveGhost(x, y);
+  drag.target = dropTarget(x, y);
   placeMarker(drag.target);
 }
 
@@ -171,13 +175,30 @@ function onUp(event) {
 
 function onCancel(event) {
   if (drag == null || event.pointerId !== drag.pointerId) return;
+  // A widget held by a finger stays picked up: the touch events take over (onTouchMove).
+  if (drag.started && !drag.mouse) {
+    drag.pointerLost = true;
+    return;
+  }
   finish(false);
 }
 
-// Once a widget is picked up, the finger moves it instead of scrolling the page.
+// Once a widget is picked up, the finger moves it instead of scrolling the page. Browsers decide whether a touch may
+// scroll when it starts, from the listeners there are at that moment, so these are there from the start (not added
+// when a widget is pressed) and not passive. Until a widget is picked up they let everything through.
 function onTouchMove(event) {
-  if (drag?.started) event.preventDefault();
+  if (!drag?.started) return;
+  if (event.cancelable) event.preventDefault();
+  // Some browsers stop sending pointer events once they have decided about scrolling; follow the finger anyway.
+  if (drag.pointerLost && event.touches[0]) follow(event.touches[0].clientX, event.touches[0].clientY);
 }
+addEventListener('touchend', () => {
+  if (drag?.started && drag.pointerLost) finish(true);
+});
+addEventListener('touchcancel', () => {
+  if (drag?.pointerLost) finish(false);
+});
+addEventListener('touchmove', onTouchMove, { passive: false });
 
 function onKey(event) {
   if (event.key === 'Escape') finish(false);
@@ -201,7 +222,6 @@ export function enableDrag(layer, section, widget, save) {
     addEventListener('pointermove', onMove, { passive: false });
     addEventListener('pointerup', onUp);
     addEventListener('pointercancel', onCancel);
-    addEventListener('touchmove', onTouchMove, { passive: false });
     addEventListener('keydown', onKey);
   });
   // No long-press menu or text selection on the widget while holding it.
