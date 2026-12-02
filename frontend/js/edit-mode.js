@@ -1,5 +1,5 @@
 // Edit mode, as in the Homey app: the Edit button turns it on (not in kiosk mode), and each widget gets a menu (•••)
-// to move it, open its settings (sheets/widget-settings.js) or remove it. Each change is saved to the Homey straight
+// to move it (or press and hold it to drag it, edit-drag.js), open its settings (sheets/widget-settings.js) or remove it. Each change is saved to the Homey straight
 // away (dashboard-save.js), so Done only leaves edit mode. Adding and replacing widgets is left to the Homey app.
 
 import { NO_EDIT_PERMISSION, canEditDashboards, locateWidget, updateDashboard } from './dashboard-save.js';
@@ -8,6 +8,7 @@ import { CHEVRON_DOWN, CHEVRON_LEFT, CHEVRON_RIGHT, CHEVRON_UP, EDIT_ICON, MORE_
 import { isKiosk } from './kiosk.js';
 import { openWidgetSettings } from './sheets/widget-settings.js';
 import { state } from './state.js';
+import { dragJustEnded, enableDrag } from './edit-drag.js';
 
 let menu = null; // The open widget menu, if any.
 let menuAnchor = null; // Its widget's ••• button.
@@ -132,7 +133,20 @@ export function addEditTools(section, widget) {
   const more = el('span', 'widget-edit-more');
   more.innerHTML = MORE_ICON;
   layer.append(more);
-  layer.addEventListener('click', () => openMenu(more, widget));
+  layer.addEventListener('click', () => {
+    if (dragJustEnded()) return;
+    openMenu(more, widget);
+  });
+  // Press and hold (or, with a mouse, press and move) to drag it elsewhere (edit-drag.js).
+  enableDrag(layer, section, widget, (dashboardId, mutate, { unchanged }) => {
+    const now = state.dashboards[dashboardId]?.columns;
+    try {
+      if (now && unchanged(now)) return;
+    } catch {
+      // gone meanwhile: change() says so
+    }
+    change(dashboardId, mutate);
+  });
   section.append(layer);
 }
 
