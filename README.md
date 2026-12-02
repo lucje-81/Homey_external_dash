@@ -80,7 +80,8 @@ curl -H "Authorization: Bearer <sleutel>" <HOMEY_URL>/api/manager/system/
   Zet op beginscherm). Zet op een iPad *Automatisch vergrendelen* op *Nooit*. Een tablet blijft standaard 365 dagen
   aangemeld (`SESSION_DAYS`).
 - **Bewerken:** *Bewerken* rechtsboven. Elke widget krijgt een menu (•••) om hem te verplaatsen, in te stellen of te
-  verwijderen; onder elke kolom staat *Widget toevoegen* en een prullenbak (alleen voor een lege kolom), naast de laatste
+  verwijderen. Verslepen kan ook, zoals in de Homey-app: houd een widget even ingedrukt (met een muis: indrukken en
+  bewegen), sleep hem naar een andere plaats in eender welke kolom en laat los; een blauwe lijn toont waar hij komt; onder elke kolom staat *Widget toevoegen* en een prullenbak (alleen voor een lege kolom), naast de laatste
   kolom *Kolom toevoegen*. Dashboards aanmaken, hernoemen en verwijderen doe je via de naam linksboven. Alles wordt
   meteen op je Homey bewaard en is dus ook in de Homey-app te zien. Alle soorten widgets kunnen toegevoegd en ingesteld
   worden, ook zones, zonebediening, sensoren, camera's en webpagina's.

@@ -221,3 +221,15 @@ dialog::backdrop { background: rgb(0 0 0 / 0.5); }
 .dashboard-menu .dashboard-menu-action.is-confirming { font-weight: 700; }
 dialog.edit-extra .ws-header { padding-right: 62px; }
 .edit-extra-confirm { display: block; width: 100%; margin-top: 18px; min-height: 48px; }
+
+/* Dragging widgets in edit mode (js/edit-drag.js) */
+.editing .board .widget-edit { touch-action: manipulation; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+.widget.is-dragging { opacity: 0.35; }
+.is-dragging-widget, .is-dragging-widget * { cursor: grabbing !important; -webkit-user-select: none; user-select: none; }
+.drag-ghost {
+  position: fixed; top: 0; left: 0; z-index: 1000; pointer-events: none; box-sizing: border-box; padding: 14px 16px;
+  border-radius: 22px; background: color-mix(in srgb, var(--tile) 88%, transparent); border: 2px solid var(--shortcut);
+  box-shadow: 0 18px 40px rgb(0 0 0 / 0.28); transform-origin: 0 0; will-change: transform;
+}
+.drag-ghost-title { display: block; font-size: 18px; font-weight: 700; color: var(--text-primary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.drop-marker { height: 6px; margin: -17px 0; border-radius: 3px; background: var(--shortcut); box-shadow: 0 0 0 4px color-mix(in srgb, var(--shortcut) 25%, transparent); }
