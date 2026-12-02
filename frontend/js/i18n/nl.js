@@ -336,6 +336,22 @@ export const NL = {
   'Widgets can only call their own API': 'Widgets kunnen alleen hun eigen API aanroepen',
   'Homey no longer accepts the key this browser had. Pair it again.': 'Homey aanvaardt de sleutel van deze browser niet meer. Koppel hem opnieuw.',
 
+  // Beeld van camera's (widget-layout.js)
+  Picture: 'Beeld',
+  Proportions: 'Verhouding',
+  Show: 'Weergave',
+  'As in the Homey app': 'Zoals in de Homey-app',
+  'As the camera sends it': 'Zoals de camera het stuurt',
+  'Wide (16:9)': 'Breed (16:9)',
+  'Standard (4:3)': 'Standaard (4:3)',
+  'Square (1:1)': 'Vierkant (1:1)',
+  'Tall (3:4)': 'Hoog (3:4)',
+  'Very tall (9:16)': 'Zeer hoog (9:16)',
+  'Fill the frame (crops the edges)': 'Vullend (randen vallen weg)',
+  'Whole picture (with bars)': 'Volledig beeld (met balken)',
+  'Only in this web dashboard, for every screen; the Homey app keeps its own size.':
+    'Alleen in dit webdashboard, voor alle schermen; de Homey-app houdt zijn eigen formaat.',
+
   // Flow-koppeling (highlight.js)
   'Highlight a widget': 'Widget uitlichten',
   'Show a dashboard': 'Dashboard tonen',

@@ -18,6 +18,7 @@ import { NOTE_COLORS } from '../widgets/note.js';
 import { sensorStyle } from '../widgets/sensors.js';
 import { state } from '../state.js';
 import { WIDGET_MODES, canChooseWidgetMode, saveWidgetMode, widgetMode } from '../widget-modes.js';
+import { LAYOUT_FITS, LAYOUT_RATIOS, canChooseLayout, saveWidgetLayout, widgetLayout } from '../widget-layout.js';
 import { zoneIcon, zoneOrder } from '../zones.js';
 import { ZONE_ICONS } from '../icons.js';
 import { t } from '../i18n.js';
@@ -175,6 +176,13 @@ const isLight = (device) => isClass(device, 'light');
 const isSpeaker = (device) => isClass(device, 'speaker') || device.capabilities?.includes('speaker_playing');
 const has = (...capabilities) => (device) => capabilities.some((capability) => device.capabilities?.includes(capability));
 
+const CAMERA_TYPES = ['device_camera_snapshot', 'device_camera_live'];
+const RATIO_NAMES = {
+  default: 'As in the Homey app', auto: 'As the camera sends it', '16:9': 'Wide (16:9)', '4:3': 'Standard (4:3)',
+  '1:1': 'Square (1:1)', '3:4': 'Tall (3:4)', '9:16': 'Very tall (9:16)',
+};
+const FIT_NAMES = { cover: 'Fill the frame (crops the edges)', contain: 'Whole picture (with bars)' };
+
 const ZONE_CONTROL_KINDS = [
   ['lights', 'Lights'], ['activity', 'Activity'], ['speakers', 'Speakers'], ['energy', 'Energy'], ['climate', 'Climate'],
   ['batteries', 'Batteries'],
@@ -299,6 +307,8 @@ export async function openWidgetSettings(dashboardId, widget, name, options = {}
     // Other values a built-in widget keeps in its data (a note's colour), by key.
     data: {},
     mode: widgetMode(widget.id),
+    // How this page shows a camera (widget-layout.js): not in the dashboard.
+    layout: widgetLayout(widget.id),
     // A note's text (in its widget store, not in the dashboard): null until loaded.
     noteText: null,
   };
@@ -545,6 +555,12 @@ export async function openWidgetSettings(dashboardId, widget, name, options = {}
     }
     if (widget.type === 'device_camera_live') {
       switchRow(section(root, 'Options'), 'Play automatically', dataValue('autoplay') !== false, (on) => setData('autoplay', on));
+    }
+    if (CAMERA_TYPES.includes(widget.type) && canChooseLayout()) {
+      const group = section(root, 'Picture');
+      rowButton(group, 'Proportions', RATIO_NAMES[draft.layout.ratio], () => open(choicePage('Proportions', LAYOUT_RATIOS, RATIO_NAMES, 'ratio')));
+      rowButton(group, 'Show', FIT_NAMES[draft.layout.fit], () => open(choicePage('Show', LAYOUT_FITS, FIT_NAMES, 'fit')));
+      hint(root, 'Only in this web dashboard, for every screen; the Homey app keeps its own size.');
     }
     if (widget.type === 'web_frame') {
       const group = section(root, 'Web page');
@@ -1103,6 +1119,27 @@ export async function openWidgetSettings(dashboardId, widget, name, options = {}
 
   // ----- How it runs here -----
 
+  // A list of choices for one of draft.layout's keys.
+  const choicePage = (title, values, names, key) => ({
+    title,
+    render: (root) => {
+      const group = section(root);
+      for (const value of values) {
+        const row = el('button', 'ws-row ws-choice');
+        row.type = 'button';
+        row.append(el('span', 'ws-label', names[value]));
+        if (value === draft.layout[key]) row.insertAdjacentHTML('beforeend', CHECK_ICON);
+        row.setAttribute('aria-pressed', String(value === draft.layout[key]));
+        // One choice, so back to the widget's page straight away.
+        row.addEventListener('click', () => {
+          draft.layout = { ...draft.layout, [key]: value };
+          back();
+        });
+        group.append(row);
+      }
+    },
+  });
+
   const modePage = () => ({
     title: 'Runs',
     render: (root) => {
@@ -1176,6 +1213,7 @@ export async function openWidgetSettings(dashboardId, widget, name, options = {}
         });
       }
       if (modeChanged) await saveWidgetMode(widget.id, draft.mode);
+      if (!sameValue(draft.layout, widgetLayout(widget.id))) await saveWidgetLayout(widget.id, draft.layout);
       dialog.close();
     } catch (error) {
       toast(error.message);

@@ -374,6 +374,11 @@ const homey = new HomeyRealtime();
 const LOCAL_URI = 'homey:local:webdashboard';
 const WIDGET_MODES = ['sandboxed', 'storage', 'trusted'];
 let widgetModes = readJson('widget-modes.json', {});
+// How this page shows a widget (not stored in the dashboard, so the Homey app is unaffected): for cameras the picture's
+// proportions (ratio) and whether it fills the frame or is shown whole (fit).
+const LAYOUT_RATIOS = ['default', 'auto', '16:9', '4:3', '1:1', '3:4', '9:16'];
+const LAYOUT_FITS = ['cover', 'contain'];
+let widgetLayout = readJson('widget-layout.json', {});
 
 // ---------------------------------------------------------------------------------------------------------------
 // Web frames: pages that refuse to be shown in a frame (X-Frame-Options, CSP frame-ancestors) are fetched here and
@@ -772,6 +777,27 @@ async function handleLocal(req, res, pathname) {
   if (pathname === '/local/frame' && req.method === 'GET') return handleFrame(req, res, new URL(req.url, 'http://local').searchParams, false);
   if (pathname === '/local/frame-info' && req.method === 'GET') return handleFrame(req, res, new URL(req.url, 'http://local').searchParams, true);
 
+  if (pathname === '/local/widget-layout' && req.method === 'GET') return send(res, 200, widgetLayout);
+  const layoutMatch = pathname.match(/^\/local\/widget-layout\/([\w-]{1,64})$/);
+  if (layoutMatch && req.method === 'PUT') {
+    if (!req.headers.authorization || !isSameOrigin(req)) return send(res, 403, { error: 'Forbidden' });
+    let body;
+    try {
+      body = JSON.parse(await readBody(req, 4096));
+    } catch {
+      return send(res, 400, { error: 'Ongeldige JSON' });
+    }
+    const layout = {};
+    if (LAYOUT_RATIOS.includes(body?.ratio) && body.ratio !== 'default') layout.ratio = body.ratio;
+    if (LAYOUT_FITS.includes(body?.fit) && body.fit !== 'cover') layout.fit = body.fit;
+    const next = { ...widgetLayout };
+    if (Object.keys(layout).length === 0) delete next[layoutMatch[1]];
+    else next[layoutMatch[1]] = layout;
+    widgetLayout = next;
+    writeJson('widget-layout.json', widgetLayout);
+    realtimeNamespace.to(LOCAL_URI).emit(LOCAL_URI, 'widget-layout', widgetLayout);
+    return send(res, 200, widgetLayout);
+  }
   const match = pathname.match(/^\/local\/widget-modes\/([^/]+)$/);
   if (match && req.method === 'PUT') {
     if (!req.headers.authorization || !isSameOrigin(req)) return send(res, 403, { error: 'Forbidden' });

@@ -20,6 +20,7 @@ import { registerScreen, screenId, watchScreen } from './screen.js';
 import { STORAGE_KEY, params, state } from './state.js';
 import { checkForUpdate, watchUpdates } from './updates.js';
 import { loadWidgetModes, watchWidgetModes } from './widget-modes.js';
+import { loadWidgetLayout, watchWidgetLayout } from './widget-layout.js';
 
 // The dashboard name is the switch: it lists the dashboards, the shown one highlighted. Not in kiosk mode.
 function populateDashboardMenu() {
@@ -125,6 +126,7 @@ function watchHomey() {
   }
   // A widget on this dashboard that is to run another way (sandboxed, with storage or trusted) is loaded again.
   watchWidgetModes(redrawWidgets);
+  watchWidgetLayout(redrawWidgets);
   // Favorites live on the user, so re-render when they change in the mobile app.
   state.realtime.on('homey:manager:users', 'user.update', async (user) => {
     if (user?.id !== state.me?.id) return;
@@ -372,7 +374,7 @@ async function boot() {
       checkForUpdate('reconnected');
       registerScreen();
       fetchHighlight();
-      loadWidgetModes().then(refreshAll).catch((error) => {
+      Promise.all([loadWidgetModes(), loadWidgetLayout()]).then(refreshAll).catch((error) => {
         if (isRevokedKey(error)) pairAgain();
         else console.error(error);
       });
@@ -396,6 +398,7 @@ async function boot() {
       state.client.api('GET', '/api/manager/system/').catch(() => ({})),
       loadKeyScopes(),
       loadWidgetModes(),
+      loadWidgetLayout(),
     ]);
     state.system = system;
     startDomTranslation();

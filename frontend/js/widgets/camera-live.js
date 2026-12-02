@@ -14,6 +14,7 @@ import { findDevice } from '../devices.js';
 import { el, note } from '../dom.js';
 import { COLLAPSE_ICON, EXPAND_ICON } from '../icons.js';
 import { state } from '../state.js';
+import { applyCameraLayout } from '../widget-layout.js';
 
 const KEEP_ALIVE = 30_000; // Homey drops a stream after two minutes without one.
 const RETRY = 10_000;
@@ -188,6 +189,8 @@ export function mountCameraLive({ body, widget }) {
   document.addEventListener('webkitfullscreenchange', onFullscreenChange);
   frame.append(player, overlay, fullscreen);
   body.append(frame);
+  const onShape = applyCameraLayout(widget.id, frame, player, { live: true });
+  player.addEventListener('loadedmetadata', () => onShape(player.videoWidth, player.videoHeight));
 
   const showStatus = (text) => {
     status.textContent = text || 'Live';

@@ -4,6 +4,7 @@ import { findDevice } from '../devices.js';
 import { el, note } from '../dom.js';
 import { subscribe } from '../realtime.js';
 import { state } from '../state.js';
+import { applyCameraLayout } from '../widget-layout.js';
 
 export function mountCameraSnapshot({ body, widget }) {
   const device = findDevice(body, widget.data?.cameraId);
@@ -16,6 +17,8 @@ export function mountCameraSnapshot({ body, widget }) {
   img.alt = `${device.name} ${image.title ?? ''}`.trim();
   frame.append(img);
   body.append(frame);
+  const onShape = applyCameraLayout(widget.id, frame, img);
+  img.addEventListener('load', () => onShape(img.naturalWidth, img.naturalHeight));
 
   // The image id stays the same when an app redraws it, so bust the cache.
   const load = () => {
