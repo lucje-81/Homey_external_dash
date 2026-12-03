@@ -184,6 +184,7 @@ module.exports = function createCarApp(ctx) {
           controls.push({
             kind: 'stepper', capability: id, title, value, text: formatCapability(cap),
             min: cap.min ?? null, max: cap.max ?? null, step: cap.step ?? (base === 'target_temperature' ? 0.5 : 1),
+            units: cap.units ?? null, decimals: Math.min(cap.decimals ?? 1, 2),
           });
         } else if (cap.type === 'enum' && Array.isArray(cap.values)) {
           controls.push({
