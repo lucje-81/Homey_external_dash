@@ -355,6 +355,38 @@ export const NL = {
   // Flow-koppeling (highlight.js)
   'Highlight a widget': 'Widget uitlichten',
   'Show a dashboard': 'Dashboard tonen',
+
+  // Auto-app (car-app.js)
+  'Show in the car app': 'Tonen in de auto-app',
+  'Shown in the car app.': 'Staat nu in de auto-app.',
+  'No longer in the car app.': 'Staat niet meer in de auto-app.',
+  'In the car app': 'In de auto-app',
+  '1 tab, {n} items': '1 tabblad, {n} items',
+  '{tabs} tabs, {n} items': '{tabs} tabbladen, {n} items',
+  'The car shows at most 4 tabs; the other columns join the last one.': 'De auto toont hooguit 4 tabbladen; de overige kolommen komen bij het laatste.',
+  'While driving the car may show only about 6 rows per tab.': 'Tijdens het rijden toont de auto mogelijk maar zo\'n 6 regels per tabblad.',
+  'Not shown in the car: {names}': 'Niet zichtbaar in de auto: {names}',
+  'Car app (Android Auto)': 'Auto-app (Android Auto)',
+  'Shows the dashboards marked "Show in the car app" (in the dashboard menu) in the car. Each phone gets its own key, which you can withdraw here.':
+    'Toont de dashboards met "Tonen in de auto-app" (in het dashboardmenu) in de auto. Elke gsm krijgt een eigen sleutel, die je hier kunt intrekken.',
+  'last used {date}': 'laatst gebruikt op {date}',
+  'not used yet': 'nog niet gebruikt',
+  Unlink: 'Ontkoppelen',
+  'Sure?': 'Zeker?',
+  'Name of the phone': 'Naam van de gsm',
+  'e.g. Phone Luc': 'bv. Gsm Luc',
+  'Address the app uses': 'Adres dat de app gebruikt',
+  'Use the address that also works away from home (your https address through Caddy), not the one on your home network.':
+    'Gebruik het adres dat ook buitenshuis werkt (je https-adres via Caddy), niet dat van je thuisnetwerk.',
+  'Name of this Homey in the app': 'Naam van deze Homey in de app',
+  'Link a phone': 'Gsm koppelen',
+  Phone: 'Gsm',
+  'Open in the Homey Auto app': 'Openen in de Homey Auto-app',
+  'On the phone itself: tap the button below. On another device: open this page on the phone, or copy the address and key into the app by hand.':
+    'Op de gsm zelf: tik op de knop hieronder. Op een ander toestel: open deze pagina op de gsm, of neem het adres en de sleutel over in de app.',
+  Address: 'Adres',
+  Key: 'Sleutel',
+  'The key is shown only now. Lost it? Unlink the phone and link it again.': 'De sleutel wordt alleen nu getoond. Kwijt? Ontkoppel de gsm en koppel hem opnieuw.',
 };
 
 // Teksten met een naam of getal erin. Volgorde telt: de eerste die past, wint. tr() vertaalt een ingevuld woord als

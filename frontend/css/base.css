@@ -233,3 +233,24 @@ dialog.edit-extra .ws-header { padding-right: 62px; }
 }
 .drag-ghost-title { display: block; font-size: 18px; font-weight: 700; color: var(--text-primary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .drop-marker { height: 6px; margin: -17px 0; border-radius: 3px; background: var(--shortcut); box-shadow: 0 0 0 4px color-mix(in srgb, var(--shortcut) 25%, transparent); }
+
+/* Android Auto app (car-app.js) */
+.dashboard-menu .car-mark { width: 16px; height: 16px; margin-left: auto; color: var(--text-secondary); }
+.dashboard-menu .car-menu-item svg:last-child:not(:first-child) { margin-left: auto; color: var(--play); }
+.car-hint {
+  display: flex; gap: 12px; align-items: flex-start; margin: 12px 16px 0; padding: 12px 16px; border-radius: 14px;
+  border: 2px dashed color-mix(in srgb, var(--text-secondary) 45%, transparent); color: var(--text-secondary); font-size: 14px;
+}
+.car-hint > svg { flex: none; width: 22px; height: 22px; margin-top: 1px; }
+.car-hint strong { color: var(--text-primary); }
+.car-hint-text > div { margin-top: 4px; }
+#setup-car { margin-top: 18px; }
+.car-phones { display: grid; gap: 8px; margin-top: 10px; }
+.car-phone { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 12px; border-radius: 12px; border: 1px solid var(--tile-border); }
+.car-phone-text { display: grid; font-size: 14px; }
+.car-phone-text span { color: var(--text-secondary); font-size: 13px; }
+.car-phone .is-confirming { color: #e0494a; font-weight: 700; }
+#setup .car-pair { margin-top: 12px; }
+.car-pair-result { margin-top: 12px; padding: 12px; border-radius: 12px; background: color-mix(in srgb, var(--series-1) 10%, transparent); }
+.car-pair-result a.round-button { display: inline-flex; margin-top: 10px; text-decoration: none; }
+#setup .car-copy { font-family: ui-monospace, monospace; font-size: 13px; }

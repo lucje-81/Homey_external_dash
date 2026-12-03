@@ -139,6 +139,39 @@ De **flow-sleutel** staat bij het starten in het logboek (`docker compose logs |
 - Een fout (onbekend dashboard, widget of scherm) geeft een melding met wat er wel bestaat.
 - Wie op een scherm het uitlichten sluit, sluit het op alle schermen.
 
+## Auto-app (Android Auto)
+
+Met de app **Homey Auto** ([github.com/lucje-81/homey_android_auto](https://github.com/lucje-81/homey_android_auto))
+bedien je je Homey vanuit Android Auto. De app praat met deze container, niet rechtstreeks met Homey: de API-sleutel
+blijft hier.
+
+1. **Een dashboard voor de auto:** maak een (gewoon) dashboard, bv. "Auto", en zet in het dashboardmenu (de naam
+   linksboven) **Tonen in de auto-app** aan. Een autootje achter de naam toont welke dashboards in de auto staan. In
+   *Bewerken* staat boven zo'n dashboard wat de auto ervan toont en welke widgets niet.
+2. **Een gsm koppelen:** *Instellingen* → *Auto-app* → geef de gsm een naam, controleer het **adres** (het
+   https-adres dat ook buitenshuis werkt, bv. `https://luc-homey.ddns.net`) en tik op *Gsm koppelen*. Doe je dat op de
+   gsm zelf, dan opent *Openen in de Homey Auto-app* de app met alles ingevuld. Anders neem je het adres en de sleutel
+   over in de app.
+3. **Ontkoppelen** doe je op dezelfde plaats; de sleutel werkt dan meteen niet meer.
+
+**Wat de auto toont:** elke kolom wordt een tabblad (hooguit 4), elke widget een groep regels.
+
+| Widget | In de auto |
+|---|---|
+| Apparaten (gekozen, favorieten, van een zone), licht, lichtgroep, zonelichten | Regel met schakelaar; met meer bediening (dimmen, modus…) een eigen scherm |
+| Thermostaat | Scherm met − en +, en de modus |
+| Sensoren, variabelen (getal/tekst) | Regel met de waarde |
+| Variabele ja/nee | Schakelaar |
+| Flows, moods (gekozen, favorieten, van een zone) | Regel die start bij een tik |
+| Camera's, grafieken, webpagina's, app-widgets, notities, tijdlijn, energie, weer, … | Niet (Android Auto laat dat niet toe) |
+
+Dimmen en rolluiken gaan met vaste standen (0, 25, 50, 75, 100 %), een slot ontgrendelen en het alarm uitschakelen
+vragen een bevestiging.
+
+**Beveiliging:** elke gsm heeft een eigen sleutel (alleen gehasht bewaard in `./data/app-tokens.json`). Met die sleutel
+kan de app alleen de auto-dashboards lezen en alleen bedienen wat erop staat; niet de rest van je Homey, en niet het
+webdashboard. Tien foute sleutels na elkaar vanaf één adres: vijf minuten wachten. Zet `TRUST_PROXY=true` achter Caddy.
+
 ## Wat (nog) niet werkt
 
 - Een flow sturen gebeurt met een HTTP-verzoek (zie hierboven), niet met eigen flowkaarten zoals in de app-versie.
@@ -171,6 +204,7 @@ Browser ──► Deze container :8080 ─────────────�
             ├─ /socket.io   eigen realtime-server  ◄── één verbinding ──►  Homey realtime
             ├─ /local/*     widgetmodi, schermen, uitlichten, webpagina's (./data)
             ├─ /flow/*      aanroepen vanuit Homey-flows (met flow-sleutel)
+            ├─ /app/v1/*    de auto-app (met de sleutel van de gsm, alleen de auto-dashboards)
             └─ rest         doorgestuurd zonder sleutel     ───►  app-widgets, iconen
 ```
 

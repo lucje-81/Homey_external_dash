@@ -8,6 +8,7 @@
 //   - /socket.io    is this server's own socket.io: it speaks Homey's realtime handshake to the browsers and relays
 //                   the events of the URIs they subscribe to over ONE connection that this server keeps with Homey.
 //   - /local/*      widget modes (sandboxed / storage / trusted), kept in /data.
+//   - /app/v1/*     the Android Auto app (car-app.js), with a token per phone.
 //   - other GETs    (app widgets' HTML, icons, images) are forwarded to Homey without a key, as Homey serves them
 //                   to anyone on the network anyway.
 // With DASHBOARD_PASSWORD set, browsers sign in once and get a long-lived session cookie.
@@ -367,6 +368,7 @@ class HomeyRealtime extends EventEmitter {
 }
 
 const homey = new HomeyRealtime();
+homey.setMaxListeners(20);
 
 // ---------------------------------------------------------------------------------------------------------------
 // Widget modes (sandboxed by default; 'storage' and 'trusted' chosen per widget in the dashboard's widget settings)
@@ -422,6 +424,12 @@ function homeyRequest(method, pathname, body) {
     req.end(payload ?? undefined);
   });
 }
+
+// The Android Auto app (car-app.js): car dashboards, a token per phone, and what the app may operate.
+const carApp = require('./car-app.js')({
+  homeyGet, homeyRequest, homey, readJson, writeJson, send, readBody, safeEqual, log, clientAddress,
+  announce: (event, payload) => realtimeNamespace.to(LOCAL_URI).emit(LOCAL_URI, event, payload),
+});
 
 let frameUrls = { at: 0, urls: new Set() };
 
@@ -798,6 +806,18 @@ async function handleLocal(req, res, pathname) {
     realtimeNamespace.to(LOCAL_URI).emit(LOCAL_URI, 'widget-layout', widgetLayout);
     return send(res, 200, widgetLayout);
   }
+  if (pathname.startsWith('/local/car-') || pathname.startsWith('/local/app-tokens')) {
+    let body = null;
+    if (req.method !== 'GET') {
+      if (!req.headers.authorization || !isSameOrigin(req)) return send(res, 403, { error: 'Forbidden' });
+      try {
+        body = JSON.parse((await readBody(req, 4096)) || '{}');
+      } catch {
+        return send(res, 400, { error: 'Ongeldige JSON' });
+      }
+    }
+    return carApp.handleLocal(req, res, pathname, body);
+  }
   const match = pathname.match(/^\/local\/widget-modes\/([^/]+)$/);
   if (match && req.method === 'PUT') {
     if (!req.headers.authorization || !isSameOrigin(req)) return send(res, 403, { error: 'Forbidden' });
@@ -892,6 +912,7 @@ async function handle(req, res) {
   }
 
   if (pathname.startsWith('/local/')) return handleLocal(req, res, pathname);
+  if (pathname.startsWith('/app/v1/')) return carApp.handleApp(req, res, pathname);
   if (pathname.startsWith('/flow/')) return handleFlow(req, res, pathname, new URL(req.url, 'http://local').searchParams);
 
   if (pathname === '/api' || pathname.startsWith('/api/')) {

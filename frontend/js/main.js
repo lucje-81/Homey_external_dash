@@ -4,6 +4,7 @@ import { APP_ID, loadConfig, servedByHomey, writeStoredConfig } from './config.j
 import { isSaving, loadKeyScopes } from './dashboard-save.js';
 import { initEditMode } from './edit-mode.js';
 import { dashboardMenuItems } from './edit-extra.js';
+import { CAR_ICON, canUseCarApp, carMenuItem, drawCarSettings, isCarDashboard, loadCarDashboards, refreshCarHint, watchCarDashboards } from './car-app.js';
 import { startDomTranslation } from './i18n-dom.js';
 import { appUri } from './app-bridge.js';
 import { canEditDashboards } from './dashboard-save.js';
@@ -31,14 +32,17 @@ function populateDashboardMenu() {
     item.setAttribute('role', 'menuitem');
     item.innerHTML = DASHBOARD_ICON;
     item.append(el('span', null, dashboard.name));
+    // A dashboard in the car app carries a small car after its name.
+    if (isCarDashboard(dashboard.id)) item.insertAdjacentHTML('beforeend', CAR_ICON.replace('<svg ', '<svg class="car-mark" '));
     if (dashboard.id === state.dashboardId) item.setAttribute('aria-current', 'true');
     item.addEventListener('click', () => {
       toggleDashboardMenu(false);
       showDashboard(dashboard.id);
     });
     return item;
-  }), ...dashboardMenuItems(() => toggleDashboardMenu(false), showDashboard));
-  $('dashboard-switch').toggleAttribute('data-single', dashboards.length < 2 && !canEditDashboards());
+  }), ...carMenuItem(() => toggleDashboardMenu(false)), ...dashboardMenuItems(() => toggleDashboardMenu(false), showDashboard));
+  $('dashboard-switch').toggleAttribute('data-single', dashboards.length < 2 && !canEditDashboards() && !canUseCarApp());
+  refreshCarHint();
 }
 
 function toggleDashboardMenu(open = $('dashboard-menu').hidden) {
@@ -127,6 +131,7 @@ function watchHomey() {
   // A widget on this dashboard that is to run another way (sandboxed, with storage or trusted) is loaded again.
   watchWidgetModes(redrawWidgets);
   watchWidgetLayout(redrawWidgets);
+  watchCarDashboards(populateDashboardMenu);
   // Favorites live on the user, so re-render when they change in the mobile app.
   state.realtime.on('homey:manager:users', 'user.update', async (user) => {
     if (user?.id !== state.me?.id) return;
@@ -236,6 +241,7 @@ function openSetup(errorText) {
     $('screen-rename').hidden = false;
     $('screen-rename').value = state.screenName ?? '';
     $('setup-screen').hidden = !connected || screenId() == null;
+    if (connected) drawCarSettings();
   }
   if (location.protocol === 'https:' && config.homeyUrl?.startsWith('http:')) {
     $('setup-error').hidden = false;
@@ -317,7 +323,7 @@ function showDashboard(id) {
 }
 
 $('dashboard-switch').addEventListener('click', () => {
-  if (isKiosk() || (Object.keys(state.dashboards).length < 2 && !canEditDashboards())) return;
+  if (isKiosk() || (Object.keys(state.dashboards).length < 2 && !canEditDashboards() && !canUseCarApp())) return;
   toggleDashboardMenu();
 });
 document.addEventListener('click', (event) => {
@@ -399,6 +405,7 @@ async function boot() {
       loadKeyScopes(),
       loadWidgetModes(),
       loadWidgetLayout(),
+      loadCarDashboards(),
     ]);
     state.system = system;
     startDomTranslation();

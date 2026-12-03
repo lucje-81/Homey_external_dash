@@ -7,7 +7,7 @@ ENV NODE_ENV=production PORT=8080 DATA_DIR=/data PUBLIC_DIR=/app/public
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci --omit=dev --no-audit --no-fund && npm cache clean --force
-COPY server.js docker-entrypoint.sh ./
+COPY server.js car-app.js docker-entrypoint.sh ./
 COPY frontend/ ./public/
 RUN mkdir -p /data && chown node:node /data
 # Starts as root only to fix the ownership of /data, then runs as "node" (see docker-entrypoint.sh).
