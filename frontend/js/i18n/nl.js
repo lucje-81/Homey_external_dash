@@ -58,6 +58,11 @@ export const NL = {
   Forget: 'Vergeten',
   'This screen': 'Dit scherm',
   'Fit to screen width': 'Passend maken op schermbreedte',
+  Theme: 'Thema',
+  'Automatic (follows this device)': 'Automatisch (volgt dit toestel)',
+  'Always light': 'Altijd licht',
+  'Always dark': 'Altijd donker',
+  'Light or dark for this browser. Widgets of apps follow it too.': 'Licht of donker voor deze browser. Widgets van apps volgen mee.',
   'Shrinks the dashboard until all its columns fit, instead of scrolling sideways.':
     'Verkleint het dashboard tot alle kolommen passen, in plaats van opzij te scrollen.',
   'Kiosk mode': 'Kioskmodus',
