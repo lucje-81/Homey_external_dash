@@ -96,6 +96,9 @@ curl -H "Authorization: Bearer <sleutel>" <HOMEY_URL>/api/manager/system/
   - **Vertrouwd**: zoals in de Homey-app; de widget kan dan alles wat de API-sleutel mag. Alleen voor apps die je vertrouwt.
 
   Je keuze wordt in `./data/widget-modes.json` bewaard en geldt voor alle schermen.
+- **Licht of donker:** *Instellingen* → *Thema*: *Automatisch* volgt het toestel (de licht/donker-instelling van je
+  computer, tablet of gsm), of kies *Altijd licht* of *Altijd donker* voor deze browser. App-widgets volgen mee. Voor
+  één adres kan het ook met `?theme=dark` of `?theme=light`.
 - **Taal:** de taal van je Homey. Een andere kiezen kan met `DASHBOARD_LANGUAGE` (`nl` of `en`) in `.env`. Teksten in
   app-widgets komen van de app zelf.
 - **Webpagina-widgets:** weigert een pagina om ingebed te worden (zoals veel routers en Google), dan haalt de server ze

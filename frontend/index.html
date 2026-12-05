@@ -79,6 +79,13 @@
           <input id="fit-toggle" type="checkbox" role="switch" switch>
         </label>
         <p>Shrinks the dashboard until all its columns fit, instead of scrolling sideways.</p>
+        <label for="theme-select">Theme</label>
+        <select id="theme-select">
+          <option value="auto">Automatic (follows this device)</option>
+          <option value="light">Always light</option>
+          <option value="dark">Always dark</option>
+        </select>
+        <p>Light or dark for this browser. Widgets of apps follow it too.</p>
       </div>
       <div id="setup-kiosk" hidden>
         <label for="kiosk-dashboard">Kiosk mode</label>
@@ -87,11 +94,8 @@
           <span>Always show this dashboard</span>
           <input id="kiosk-toggle" type="checkbox" role="switch" switch>
         </label>
-        <p>For a wall tablet: hides the dashboard menu and Settings. After two minutes without a touch it closes open
-          controls and comes back to this dashboard. To change it later, press and hold the dashboard name and approve
-          the code in the Homey app.</p>
-        <p>It also asks the browser to keep the screen on, which browsers only allow over https, and Safari only after a
-          tap. On an iPad, setting Auto-Lock to Never (Settings → Display &amp; Brightness) is the reliable way.</p>
+        <p>For a wall tablet: hides the dashboard menu and Settings. After two minutes without a touch it closes open controls and comes back to this dashboard. To change it later, press and hold the dashboard name and approve the code in the Homey app.</p>
+        <p>It also asks the browser to keep the screen on, which browsers only allow over https, and Safari only after a tap. On an iPad, setting Auto-Lock to Never (Settings → Display &amp; Brightness) is the reliable way.</p>
         <p id="kiosk-screen" hidden></p>
       </div>
       <div id="setup-car" hidden></div>

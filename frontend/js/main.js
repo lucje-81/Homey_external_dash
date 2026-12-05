@@ -9,6 +9,7 @@ import { startDomTranslation } from './i18n-dom.js';
 import { appUri } from './app-bridge.js';
 import { canEditDashboards } from './dashboard-save.js';
 import { initFit, isFit, setFit } from './fit.js';
+import { getTheme, initTheme, setTheme } from './theme.js';
 import { $, darkQuery, el } from './dom.js';
 import { DASHBOARD_ICON } from './icons.js';
 import { createClient } from './homey-api.js';
@@ -202,6 +203,7 @@ function openSetup(errorText) {
   $('setup-kiosk').hidden = !connected;
   $('setup-done').hidden = !connected;
   $('fit-toggle').checked = isFit();
+  $('theme-select').value = getTheme();
   $('kiosk-toggle').checked = isKiosk();
   $('kiosk-screen').hidden = !isKiosk();
   $('kiosk-screen').textContent = {
@@ -263,6 +265,11 @@ $('setup').addEventListener('close', () => {
 });
 $('setup-done').addEventListener('click', () => $('setup').close());
 $('fit-toggle').addEventListener('change', (event) => setFit(event.target.checked));
+// Light or dark: the board redraws, so app widgets load again with the new theme
+$('theme-select').addEventListener('change', (event) => {
+  setTheme(event.target.value);
+  renderDashboard();
+});
 // Kiosk mode: this browser always shows the chosen dashboard. Turning it on shows the result straight away;
 // holding the dashboard name brings Settings back.
 $('kiosk-toggle').addEventListener('change', (event) => {
@@ -421,6 +428,7 @@ async function boot() {
 }
 
 initKiosk({ onHold: openUnlock, onIdle: kioskIdle });
+initTheme();
 initFit();
 initEditMode();
 boot();
