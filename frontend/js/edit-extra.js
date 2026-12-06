@@ -10,6 +10,7 @@ import { CHEVRON_RIGHT, CLOSE_ICON, DASHBOARD_ICON, PLUS_CIRCLE_ICON, SEARCH_ICO
 import { openWidgetSettings } from './sheets/widget-settings.js';
 import { state } from './state.js';
 import { widgetTypeName } from './widgets/index.js';
+import { SUGGESTED_ICONS, dashboardIcon, saveDashboardIcon } from './dashboard-icons.js';
 
 // crypto.randomUUID() needs https, and the dashboard may be opened over plain http.
 export function uuid() {
@@ -217,7 +218,9 @@ export function addColumnButton(dashboardId) {
 
 // ----- Dashboards -----
 
-function askName(titleText, initial, confirmLabel) {
+// The name of a dashboard and its symbol (for the row of symbols at the top, see dashboard-icons.js). Resolves to
+// { name, icon }, or null when the sheet is closed.
+function askName(titleText, initial, confirmLabel, initialIcon = '') {
   return new Promise((resolve) => {
     const { dialog, content } = sheet(titleText);
     const group = section(content);
@@ -226,6 +229,28 @@ function askName(titleText, initial, confirmLabel) {
     input.placeholder = t('Name');
     input.maxLength = 100;
     group.append(input);
+
+    let icon = initialIcon || '';
+    const iconGroup = section(content, t('Symbol'));
+    const grid = el('div', 'icon-picker');
+    const own = el('input', 'ws-input icon-own');
+    own.placeholder = t('Or type or paste a symbol');
+    own.maxLength = 8;
+    const mark = () => {
+      grid.querySelectorAll('button').forEach((b) => b.classList.toggle('is-selected', b.dataset.icon === icon));
+      own.value = SUGGESTED_ICONS.includes(icon) ? '' : icon;
+    };
+    [''].concat(SUGGESTED_ICONS).forEach((symbol) => {
+      const b = el('button', symbol ? 'icon-choice' : 'icon-choice is-none', symbol || t('None'));
+      b.type = 'button';
+      b.dataset.icon = symbol;
+      b.addEventListener('click', () => { icon = symbol; mark(); });
+      grid.append(b);
+    });
+    own.addEventListener('input', () => { icon = own.value.trim(); grid.querySelectorAll('button').forEach((b) => b.classList.toggle('is-selected', b.dataset.icon === icon)); });
+    iconGroup.append(grid, own);
+    mark();
+
     const button = el('button', 'round-button primary edit-extra-confirm', confirmLabel);
     button.type = 'button';
     content.append(button);
@@ -233,7 +258,7 @@ function askName(titleText, initial, confirmLabel) {
     const confirm = () => {
       const name = input.value.trim();
       if (!name) return input.focus();
-      result = name;
+      result = { name, icon };
       dialog.close();
     };
     button.addEventListener('click', confirm);
@@ -246,8 +271,9 @@ function askName(titleText, initial, confirmLabel) {
 }
 
 async function createDashboard(show) {
-  const name = await askName(t('New Dashboard'), '', t('Create'));
-  if (!name) return;
+  const answer = await askName(t('New Dashboard'), '', t('Create'));
+  if (!answer) return;
+  const { name, icon } = answer;
   const template = state.dashboards[state.dashboardId]?.columns ?? [];
   const count = Math.max(1, Math.min(template.length || 3, 6));
   const columns = Array.from({ length: count }, () => newColumn(template));
@@ -255,6 +281,7 @@ async function createDashboard(show) {
     const created = await state.client.api('POST', '/api/manager/dashboards/dashboard', { name, columns });
     if (created?.id) {
       state.dashboards[created.id] = created;
+      if (icon) await saveDashboardIcon(created.id, icon).catch((error) => toast(error.message));
       show(created.id);
     }
   } catch (error) {
@@ -265,9 +292,15 @@ async function createDashboard(show) {
 async function renameDashboard(id) {
   const dashboard = state.dashboards[id];
   if (dashboard == null) return;
-  const name = await askName(t('Rename Dashboard'), dashboard.name, t('Save'));
-  if (!name || name === dashboard.name) return;
+  const answer = await askName(t('Name and symbol'), dashboard.name, t('Save'), dashboardIcon(id));
+  if (!answer) return;
+  const { name, icon } = answer;
   try {
+    if (icon !== dashboardIcon(id)) await saveDashboardIcon(id, icon);
+    if (name === dashboard.name) {
+      document.dispatchEvent(new CustomEvent('dashboard-saved', { detail: dashboard }));
+      return;
+    }
     const saved = await state.client.api('PUT', `/api/manager/dashboards/dashboard/${encodeURIComponent(id)}`, { name });
     state.dashboards[id] = saved ?? { ...dashboard, name };
     document.dispatchEvent(new CustomEvent('dashboard-saved', { detail: state.dashboards[id] }));
@@ -303,7 +336,7 @@ export function dashboardMenuItems(closeMenu, show) {
   })];
   const current = state.dashboards[state.dashboardId];
   if (current) {
-    items.push(item(t('Rename “{name}”', { name: current.name }), DASHBOARD_ICON, () => {
+    items.push(item(t('Name and symbol of “{name}”', { name: current.name }), DASHBOARD_ICON, () => {
       closeMenu();
       renameDashboard(current.id);
     }));

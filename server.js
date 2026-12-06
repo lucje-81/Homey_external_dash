@@ -381,6 +381,8 @@ let widgetModes = readJson('widget-modes.json', {});
 const LAYOUT_RATIOS = ['default', 'auto', '16:9', '4:3', '1:1', '3:4', '9:16'];
 const LAYOUT_FITS = ['cover', 'contain'];
 let widgetLayout = readJson('widget-layout.json', {});
+// A symbol per dashboard (an emoji, chosen when it is made or renamed), for the row of symbols at the top
+let dashboardIcons = readJson('dashboard-icons.json', {});
 
 // ---------------------------------------------------------------------------------------------------------------
 // Web frames: pages that refuse to be shown in a frame (X-Frame-Options, CSP frame-ancestors) are fetched here and
@@ -785,6 +787,26 @@ async function handleLocal(req, res, pathname) {
   if (pathname === '/local/frame' && req.method === 'GET') return handleFrame(req, res, new URL(req.url, 'http://local').searchParams, false);
   if (pathname === '/local/frame-info' && req.method === 'GET') return handleFrame(req, res, new URL(req.url, 'http://local').searchParams, true);
 
+  if (pathname === '/local/dashboard-icons' && req.method === 'GET') return send(res, 200, dashboardIcons);
+  const iconMatch = pathname.match(/^\/local\/dashboard-icons\/([\w-]{1,64})$/);
+  if (iconMatch && req.method === 'PUT') {
+    if (!req.headers.authorization || !isSameOrigin(req)) return send(res, 403, { error: 'Forbidden' });
+    let body;
+    try {
+      body = JSON.parse(await readBody(req, 1024));
+    } catch {
+      return send(res, 400, { error: 'Ongeldige JSON' });
+    }
+    // a few characters (an emoji can be several code points), no markup or control characters
+    const icon = typeof body?.icon === 'string' ? body.icon.replace(/[\u0000-\u001f<>&"'`]/g, '').trim().slice(0, 16) : '';
+    const next = { ...dashboardIcons };
+    if (icon) next[iconMatch[1]] = icon;
+    else delete next[iconMatch[1]];
+    dashboardIcons = next;
+    writeJson('dashboard-icons.json', dashboardIcons);
+    realtimeNamespace.to(LOCAL_URI).emit(LOCAL_URI, 'dashboard-icons', dashboardIcons);
+    return send(res, 200, dashboardIcons);
+  }
   if (pathname === '/local/widget-layout' && req.method === 'GET') return send(res, 200, widgetLayout);
   const layoutMatch = pathname.match(/^\/local\/widget-layout\/([\w-]{1,64})$/);
   if (layoutMatch && req.method === 'PUT') {

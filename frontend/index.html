@@ -22,6 +22,8 @@
 <header class="bar">
   <h1><button id="dashboard-switch" class="title-switch" type="button" aria-haspopup="true" aria-expanded="false"
     aria-controls="dashboard-menu"><span id="dashboard-name">Homey</span><span class="title-caret" aria-hidden="true"></span></button></h1>
+  <!-- With Settings → Dashboards at the top → Symbols: one symbol per dashboard instead of the name (dashboard-icons.js) -->
+  <nav id="dashboard-icons" class="dash-icons" aria-label="Dashboards"></nav>
   <span class="spacer"></span>
   <div class="controls">
     <span id="status" class="status">Connecting</span>
@@ -79,6 +81,12 @@
           <input id="fit-toggle" type="checkbox" role="switch" switch>
         </label>
         <p>Shrinks the dashboard until all its columns fit, instead of scrolling sideways.</p>
+        <label for="nav-select">Dashboards at the top</label>
+        <select id="nav-select">
+          <option value="name">Name with a menu</option>
+          <option value="icons">Symbols</option>
+        </select>
+        <p>Symbols: one per dashboard side by side, tap one to switch. Choose a dashboard's symbol under its name in the dashboard menu.</p>
         <label for="theme-select">Theme</label>
         <select id="theme-select">
           <option value="auto">Automatic (follows this device)</option>

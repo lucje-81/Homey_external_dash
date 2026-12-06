@@ -2,7 +2,8 @@
 
 import { APP_ID, loadConfig, servedByHomey, writeStoredConfig } from './config.js';
 import { isSaving, loadKeyScopes } from './dashboard-save.js';
-import { initEditMode } from './edit-mode.js';
+import { initEditMode, setEditingLabel } from './edit-mode.js';
+import { t } from './i18n.js';
 import { dashboardMenuItems } from './edit-extra.js';
 import { CAR_ICON, canUseCarApp, carMenuItem, drawCarSettings, isCarDashboard, loadCarDashboards, refreshCarHint, watchCarDashboards } from './car-app.js';
 import { startDomTranslation } from './i18n-dom.js';
@@ -10,6 +11,7 @@ import { appUri } from './app-bridge.js';
 import { canEditDashboards } from './dashboard-save.js';
 import { initFit, isFit, setFit } from './fit.js';
 import { getTheme, initTheme, setTheme } from './theme.js';
+import { dashboardIcon, getNav, initNav, loadDashboardIcons, setNav, watchDashboardIcons } from './dashboard-icons.js';
 import { $, darkQuery, el } from './dom.js';
 import { DASHBOARD_ICON } from './icons.js';
 import { createClient } from './homey-api.js';
@@ -44,11 +46,46 @@ function populateDashboardMenu() {
   }), ...carMenuItem(() => toggleDashboardMenu(false)), ...dashboardMenuItems(() => toggleDashboardMenu(false), showDashboard));
   $('dashboard-switch').toggleAttribute('data-single', dashboards.length < 2 && !canEditDashboards() && !canUseCarApp());
   refreshCarHint();
+  populateDashboardIcons(dashboards);
 }
 
-function toggleDashboardMenu(open = $('dashboard-menu').hidden) {
+// The row of symbols: one per dashboard (its symbol, else its first letter), the shown one lit; a last button opens the
+// menu with New, Name and symbol, Delete and the car app, when there is anything in it.
+function populateDashboardIcons(dashboards) {
+  const items = dashboards.map((dashboard) => {
+    const button = el('button', 'dash-icon');
+    button.type = 'button';
+    const icon = dashboardIcon(dashboard.id);
+    if (icon) button.textContent = icon;
+    else button.append(el('span', 'dash-letter', (dashboard.name || '?').trim().charAt(0).toUpperCase()));
+    button.title = dashboard.name;
+    button.setAttribute('aria-label', dashboard.name);
+    if (dashboard.id === state.dashboardId) button.setAttribute('aria-current', 'page');
+    button.addEventListener('click', () => {
+      toggleDashboardMenu(false);
+      if (dashboard.id !== state.dashboardId) showDashboard(dashboard.id);
+    });
+    return button;
+  });
+  if (canEditDashboards() || canUseCarApp()) {
+    const more = el('button', 'dash-icon dash-more', '⋯');
+    more.type = 'button';
+    more.id = 'dashboard-more';
+    more.title = t('More');
+    more.setAttribute('aria-label', t('More'));
+    more.addEventListener('click', (event) => {
+      event.stopPropagation();
+      toggleDashboardMenu($('dashboard-menu').hidden, more);
+    });
+    items.push(more);
+  }
+  $('dashboard-icons').replaceChildren(...items);
+}
+
+function toggleDashboardMenu(open = $('dashboard-menu').hidden, from = null) {
   const menu = $('dashboard-menu');
-  const anchor = $('dashboard-switch').getBoundingClientRect();
+  const opener = from ?? (getNav() === 'icons' && $('dashboard-more') ? $('dashboard-more') : $('dashboard-switch'));
+  const anchor = opener.getBoundingClientRect();
   menu.style.top = `${anchor.bottom + 8}px`;
   menu.style.left = `${Math.max(16, anchor.left)}px`;
   menu.hidden = !open;
@@ -132,6 +169,7 @@ function watchHomey() {
   // A widget on this dashboard that is to run another way (sandboxed, with storage or trusted) is loaded again.
   watchWidgetModes(redrawWidgets);
   watchWidgetLayout(redrawWidgets);
+  watchDashboardIcons(populateDashboardMenu);
   watchCarDashboards(populateDashboardMenu);
   // Favorites live on the user, so re-render when they change in the mobile app.
   state.realtime.on('homey:manager:users', 'user.update', async (user) => {
@@ -204,6 +242,7 @@ function openSetup(errorText) {
   $('setup-done').hidden = !connected;
   $('fit-toggle').checked = isFit();
   $('theme-select').value = getTheme();
+  $('nav-select').value = getNav();
   $('kiosk-toggle').checked = isKiosk();
   $('kiosk-screen').hidden = !isKiosk();
   $('kiosk-screen').textContent = {
@@ -265,6 +304,12 @@ $('setup').addEventListener('close', () => {
 });
 $('setup-done').addEventListener('click', () => $('setup').close());
 $('fit-toggle').addEventListener('change', (event) => setFit(event.target.checked));
+// Name with a menu, or a row of symbols at the top
+$('nav-select').addEventListener('change', (event) => {
+  setNav(event.target.value);
+  setEditingLabel();
+  populateDashboardMenu();
+});
 // Light or dark: the board redraws, so app widgets load again with the new theme
 $('theme-select').addEventListener('change', (event) => {
   setTheme(event.target.value);
@@ -334,7 +379,7 @@ $('dashboard-switch').addEventListener('click', () => {
   toggleDashboardMenu();
 });
 document.addEventListener('click', (event) => {
-  if (!$('dashboard-menu').hidden && !event.target.closest('#dashboard-menu, #dashboard-switch')) toggleDashboardMenu(false);
+  if (!$('dashboard-menu').hidden && !event.target.closest('#dashboard-menu, #dashboard-switch, #dashboard-more')) toggleDashboardMenu(false);
 });
 document.addEventListener('keydown', (event) => {
   if (event.key === 'Escape' && !$('dashboard-menu').hidden) toggleDashboardMenu(false);
@@ -387,7 +432,7 @@ async function boot() {
       checkForUpdate('reconnected');
       registerScreen();
       fetchHighlight();
-      Promise.all([loadWidgetModes(), loadWidgetLayout()]).then(refreshAll).catch((error) => {
+      Promise.all([loadWidgetModes(), loadWidgetLayout(), loadDashboardIcons()]).then(refreshAll).catch((error) => {
         if (isRevokedKey(error)) pairAgain();
         else console.error(error);
       });
@@ -412,10 +457,12 @@ async function boot() {
       loadKeyScopes(),
       loadWidgetModes(),
       loadWidgetLayout(),
+      loadDashboardIcons(),
       loadCarDashboards(),
     ]);
     state.system = system;
     startDomTranslation();
+    setEditingLabel();
     await refreshAll();
     settleKioskHome();
     $('edit-button').hidden = false;
@@ -429,6 +476,8 @@ async function boot() {
 
 initKiosk({ onHold: openUnlock, onIdle: kioskIdle });
 initTheme();
+initNav();
+setEditingLabel();
 initFit();
 initEditMode();
 boot();
