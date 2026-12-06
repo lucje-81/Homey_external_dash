@@ -150,6 +150,7 @@ export const NL = {
 
   // Instellingen van een widget
   'Show Title': 'Titel tonen',
+  'Title opens': 'Titel opent',
   'Custom Name': 'Eigen naam',
   Runs: 'Draait',
   'Web dashboard': 'Webdashboard',

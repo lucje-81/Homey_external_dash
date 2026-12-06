@@ -109,6 +109,9 @@ curl -H "Authorization: Bearer <sleutel>" <HOMEY_URL>/api/manager/system/
   beneden, tot een duidelijke sprong (meer dan 8% van de langste); een kolom die duidelijk korter is, blijft zoals ze is.
   Niet in bewerkmodus; uit te zetten bij *Instellingen* → *Kolommen eindigen samen* (per browser).
   Een kolom die haar eigen hoogte moet houden: in bewerkmodus ⇕ onder de kolom uitzetten (per dashboard bewaard).
+- **Titel als link:** in de instellingen van een widget, onder *Titel*, kies je bij *Titel opent* een ander dashboard.
+  Tik je dan op de titel (met een klein pijltje erachter), dan opent dat dashboard. Niet in bewerkmodus. Bewaard door
+  de Docker-proxy, voor elk scherm; de Homey-app merkt er niets van.
 - **Spotify:** rechtstreeks vanuit deze server (niet via Homey): wat speelt met de albumhoes, afspeelknoppen, shuffle en
   herhalen, volume, het Spotify Connect-toestel waarop het speelt (tik om te wisselen), en daaronder drie tabbladen met
   een vaste hoogte: *Playlists* (tik een playlist voor haar nummers; een nummer tikken speelt vanaf daar), *Zoeken*

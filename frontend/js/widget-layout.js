@@ -5,6 +5,7 @@
 //   ratio: 'default' (as the Homey app: the snapshot's own shape, 16:9 for live video), 'auto' (the picture's own
 //          shape, also for live video), or '16:9', '4:3', '1:1', '3:4', '9:16' (taller the further down)
 //   fit:   'cover' (fills the frame, cropping the edges) or 'contain' (the whole picture, with bars)
+//   link:  for any widget: the dashboard its title opens ('' for none)
 
 import { subscribe } from './realtime.js';
 import { state } from './state.js';
@@ -18,7 +19,7 @@ let onChange = () => {};
 export const canChooseLayout = () => state.config?.proxy === true;
 
 export function widgetLayout(widgetId) {
-  return { ratio: 'default', fit: 'cover', ...(layouts[widgetId] ?? {}) };
+  return { ratio: 'default', fit: 'cover', link: '', ...(layouts[widgetId] ?? {}) };
 }
 
 function apply(next) {

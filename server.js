@@ -865,6 +865,8 @@ async function handleLocal(req, res, pathname) {
     const layout = {};
     if (LAYOUT_RATIOS.includes(body?.ratio) && body.ratio !== 'default') layout.ratio = body.ratio;
     if (LAYOUT_FITS.includes(body?.fit) && body.fit !== 'cover') layout.fit = body.fit;
+    // the widget's title opens this dashboard
+    if (typeof body?.link === 'string' && /^[\w-]{1,64}$/.test(body.link)) layout.link = body.link;
     const next = { ...widgetLayout };
     if (Object.keys(layout).length === 0) delete next[layoutMatch[1]];
     else next[layoutMatch[1]] = layout;
