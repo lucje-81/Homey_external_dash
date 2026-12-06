@@ -1,11 +1,13 @@
 // Columns that end together: when columns are nearly as long as the longest, an app widget in each grows by the
-// difference (its own background runs on), so their bottoms line up. Which ones: from the longest down, until a clear
+// difference (its own background runs on), so their bottoms line up. A column can be set to keep its own height (in
+// edit mode, ⇕ under the column; kept per dashboard, by the proxy when there is one). Which ones: from the longest down, until a clear
 // jump (more than JUMP of the longest between one column and the next shorter one) or MAX short of the longest; a
 // column after that stays as it is. The widget that grows is the lowest app widget of the column (an iframe that
 // reports its own height); a column without one stays as it is too. Not in edit mode. Settings → Columns end together
 // turns it off for this browser.
 
-import { STORAGE_KEY } from './state.js';
+import { subscribe } from './realtime.js';
+import { STORAGE_KEY, state } from './state.js';
 
 const KEY = `${STORAGE_KEY}:align-columns`;
 const JUMP = 0.08;
@@ -15,6 +17,10 @@ let enabled = true;
 let scheduled = false;
 const observed = new WeakSet();
 let observer = null;
+let free = {}; // { dashboardId: [column indexes that keep their own height] }
+const FREE_KEY = `${STORAGE_KEY}:columns-free`;
+const LOCAL_URI = 'homey:local:webdashboard';
+const proxied = () => state.config?.proxy === true;
 
 try {
   enabled = localStorage.getItem(KEY) !== 'off';
@@ -35,6 +41,48 @@ export function setAlignColumns(on) {
     // Ignore unavailable storage.
   }
   alignColumns();
+}
+
+export function isColumnFree(dashboardId, index) {
+  return (free[dashboardId] ?? []).includes(index);
+}
+
+export async function loadColumnsFree() {
+  if (!proxied()) {
+    try {
+      free = JSON.parse(localStorage.getItem(FREE_KEY) || '{}') || {};
+    } catch {
+      free = {};
+    }
+    return;
+  }
+  free = (await state.client.api('GET', '/local/columns-free').catch(() => null)) ?? free;
+}
+
+export function watchColumnsFree(onChange) {
+  if (!proxied()) return;
+  subscribe(LOCAL_URI, 'columns-free', (next) => {
+    free = next ?? {};
+    alignColumns();
+    onChange?.();
+  });
+}
+
+export async function setColumnFree(dashboardId, index, on) {
+  const list = new Set(free[dashboardId] ?? []);
+  if (on) list.add(index);
+  else list.delete(index);
+  free = { ...free, [dashboardId]: [...list].sort((a, b) => a - b) };
+  alignColumns();
+  if (!proxied()) {
+    try {
+      localStorage.setItem(FREE_KEY, JSON.stringify(free));
+    } catch {
+      // Ignore unavailable storage.
+    }
+    return;
+  }
+  free = (await state.client.api('PUT', `/local/columns-free/${encodeURIComponent(dashboardId)}`, { free: free[dashboardId] })) ?? free;
 }
 
 // The height an app widget asked for (crossframe-host.js); what the alignment adds comes on top
@@ -68,10 +116,13 @@ function run() {
   }
   watch(columns);
   if (!enabled || columns.length < 2 || document.documentElement.classList.contains('editing')) return;
-  const heights = columns.map((column) => column.offsetHeight);
+  // columns set to keep their own height take no part: not measured, not stretched
+  const dashboardId = state.dashboardId;
+  const heights = columns.map((column, i) => (isColumnFree(dashboardId, i) ? -1 : column.offsetHeight));
+  if (heights.filter((h) => h >= 0).length < 2) return;
   const tallest = Math.max(...heights);
   // the group that ends together: longest first, down to the first clear jump
-  const sorted = [...heights].sort((a, b) => b - a);
+  const sorted = heights.filter((h) => h >= 0).sort((a, b) => b - a);
   let floor = tallest;
   for (let i = 1; i < sorted.length; i += 1) {
     if (sorted[i - 1] - sorted[i] > tallest * JUMP || tallest - sorted[i] > tallest * MAX) break;
@@ -79,7 +130,7 @@ function run() {
   }
   columns.forEach((column, i) => {
     const gap = tallest - heights[i];
-    if (gap < 1 || heights[i] < floor) return;
+    if (heights[i] < 0 || gap < 1 || heights[i] < floor) return;
     const frame = absorber(column);
     if (!frame) return;
     frame.style.height = `${baseHeight(frame) + gap}px`;

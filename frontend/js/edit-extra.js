@@ -11,6 +11,7 @@ import { openWidgetSettings } from './sheets/widget-settings.js';
 import { state } from './state.js';
 import { widgetTypeName } from './widgets/index.js';
 import { SUGGESTED_ICONS, dashboardIcon, saveDashboardIcon } from './dashboard-icons.js';
+import { isColumnFree, setColumnFree } from './align-columns.js';
 
 // crypto.randomUUID() needs https, and the dashboard may be opened over plain http.
 export function uuid() {
@@ -191,6 +192,20 @@ export function columnFooter(dashboardId, index) {
   remove.innerHTML = TRASH_ICON;
   remove.setAttribute('aria-label', t('Remove column'));
   remove.title = t('Remove column');
+  // ⇕: this column ends together with the others (on) or keeps its own height (off), see align-columns.js
+  const together = el('button', 'column-edit-align', '⇕');
+  together.type = 'button';
+  const showTogether = () => {
+    const on = !isColumnFree(dashboardId, index);
+    together.setAttribute('aria-pressed', String(on));
+    together.title = t(on ? 'Ends together with the other columns: tap to keep its own height' : 'Keeps its own height: tap to end together with the other columns');
+    together.setAttribute('aria-label', together.title);
+  };
+  showTogether();
+  together.addEventListener('click', () => {
+    setColumnFree(dashboardId, index, !isColumnFree(dashboardId, index)).catch((error) => toast(error.message));
+    showTogether();
+  });
   remove.addEventListener('click', () => {
     const columns = state.dashboards[dashboardId]?.columns ?? [];
     if (columns.length < 2) return toast(t('A dashboard keeps at least one column.'));
@@ -200,7 +215,7 @@ export function columnFooter(dashboardId, index) {
       all.splice(index, 1);
     });
   });
-  footer.append(add, remove);
+  footer.append(add, together, remove);
   return footer;
 }
 

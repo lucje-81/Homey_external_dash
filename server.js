@@ -385,6 +385,8 @@ let widgetLayout = readJson('widget-layout.json', {});
 let dashboardIcons = readJson('dashboard-icons.json', {});
 // The order of the dashboards, as dragged in the row of symbols (an array of ids)
 let dashboardOrder = readJson('dashboard-order.json', []);
+// Columns that keep their own height (left out of "columns end together"), per dashboard: { dashboardId: [indexes] }
+let columnsFree = readJson('columns-free.json', {});
 
 // ---------------------------------------------------------------------------------------------------------------
 // Web frames: pages that refuse to be shown in a frame (X-Frame-Options, CSP frame-ancestors) are fetched here and
@@ -790,6 +792,26 @@ async function handleLocal(req, res, pathname) {
   if (pathname === '/local/frame-info' && req.method === 'GET') return handleFrame(req, res, new URL(req.url, 'http://local').searchParams, true);
 
   if (pathname === '/local/dashboard-icons' && req.method === 'GET') return send(res, 200, dashboardIcons);
+  if (pathname === '/local/columns-free' && req.method === 'GET') return send(res, 200, columnsFree);
+  const freeMatch = pathname.match(/^\/local\/columns-free\/([\w-]{1,64})$/);
+  if (freeMatch && req.method === 'PUT') {
+    if (!req.headers.authorization || !isSameOrigin(req)) return send(res, 403, { error: 'Forbidden' });
+    let body;
+    try {
+      body = JSON.parse(await readBody(req, 2048));
+    } catch {
+      return send(res, 400, { error: 'Ongeldige JSON' });
+    }
+    if (!Array.isArray(body?.free)) return send(res, 400, { error: 'Ongeldige kolommen' });
+    const free = [...new Set(body.free.filter((i) => Number.isInteger(i) && i >= 0 && i < 50))].sort((a, b) => a - b);
+    const next = { ...columnsFree };
+    if (free.length) next[freeMatch[1]] = free;
+    else delete next[freeMatch[1]];
+    columnsFree = next;
+    writeJson('columns-free.json', columnsFree);
+    realtimeNamespace.to(LOCAL_URI).emit(LOCAL_URI, 'columns-free', columnsFree);
+    return send(res, 200, columnsFree);
+  }
   if (pathname === '/local/dashboard-order' && req.method === 'GET') return send(res, 200, dashboardOrder);
   if (pathname === '/local/dashboard-order' && req.method === 'PUT') {
     if (!req.headers.authorization || !isSameOrigin(req)) return send(res, 403, { error: 'Forbidden' });
