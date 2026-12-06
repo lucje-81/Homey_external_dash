@@ -100,7 +100,8 @@ curl -H "Authorization: Bearer <sleutel>" <HOMEY_URL>/api/manager/system/
   dashboard naast elkaar (het getoonde licht op); tik erop om te wisselen. Bewerken en Instellingen worden 🛠️ en ⚙️, ⋯
   opent het dashboardmenu. Het symbool van een dashboard kies je bij het aanmaken, of later via ⋯ → *Naam en symbool*;
   de proxy bewaart het, dus elke browser toont hetzelfde. Een dashboard zonder symbool toont zijn eerste letter. De keuze
-  geldt per browser; voor één adres kan het ook met `?nav=icons` of `?nav=name`.
+  geldt per browser; voor één adres kan het ook met `?nav=icons` of `?nav=name`. Ook in kioskmodus, om snel te
+  wisselen: dan zonder ⋯, 🛠️ en ⚙️, en na twee minuten zonder aanraking terug naar het eigen dashboard.
 - **Licht of donker:** *Instellingen* → *Thema*: *Automatisch* volgt het toestel (de licht/donker-instelling van je
   computer, tablet of gsm), of kies *Altijd licht* of *Altijd donker* voor deze browser. App-widgets volgen mee. Voor
   één adres kan het ook met `?theme=dark` of `?theme=light`.

@@ -44,13 +44,13 @@ button, input, select { font: inherit; color: inherit; }
 .title-switch[data-single] .title-caret, .kiosk .title-caret { display: none; }
 .kiosk .title-switch { cursor: default; }
 /* Dashboards as a row of symbols (Settings → Dashboards at the top → Symbols, js/dashboard-icons.js): the shown one
-   lit, the others dimmed; it scrolls sideways when there are more than fit. In kiosk mode only the name, as before. */
+   lit, the others dimmed; it scrolls sideways when there are more than fit. In kiosk mode too, to switch quickly, but
+   without ⋯ (the menu to make, rename or delete dashboards); the tablet still returns to its own dashboard. */
 .dash-icons { display: none; min-width: 0; gap: 6px; overflow-x: auto; scrollbar-width: none; padding: 2px; }
 .dash-icons::-webkit-scrollbar { display: none; }
 .nav-icons .dash-icons { display: flex; }
 .nav-icons .bar h1 { display: none; }
-.nav-icons.kiosk .bar h1 { display: block; }
-.nav-icons.kiosk .dash-icons { display: none; }
+.kiosk .dash-more { display: none; }
 .dash-icon { flex: none; width: 48px; height: 48px; display: inline-flex; align-items: center; justify-content: center; border: 0; border-radius: 14px;
   background: transparent; color: inherit; font-size: 26px; line-height: 1; cursor: pointer; opacity: .5; filter: grayscale(.6);
   transition: opacity .2s, filter .2s, background .2s, transform .1s; }
