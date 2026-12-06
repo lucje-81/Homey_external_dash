@@ -11,7 +11,8 @@ import { appUri } from './app-bridge.js';
 import { canEditDashboards } from './dashboard-save.js';
 import { initFit, isFit, setFit } from './fit.js';
 import { getTheme, initTheme, setTheme } from './theme.js';
-import { dashboardIcon, getNav, initNav, loadDashboardIcons, setNav, watchDashboardIcons } from './dashboard-icons.js';
+import { dashboardIcon, getNav, initNav, loadDashboardIcons, saveDashboardOrder, setNav, sortDashboards, watchDashboardIcons } from './dashboard-icons.js';
+import { enableIconDrag } from './nav-drag.js';
 import { $, darkQuery, el } from './dom.js';
 import { DASHBOARD_ICON } from './icons.js';
 import { createClient } from './homey-api.js';
@@ -28,7 +29,8 @@ import { loadWidgetLayout, watchWidgetLayout } from './widget-layout.js';
 
 // The dashboard name is the switch: it lists the dashboards, the shown one highlighted. Not in kiosk mode.
 function populateDashboardMenu() {
-  const dashboards = Object.values(state.dashboards).sort((a, b) => a.name.localeCompare(b.name));
+  // in the order dragged in the row of symbols, the rest by name
+  const dashboards = sortDashboards(Object.values(state.dashboards));
   $('dashboard-menu').replaceChildren(...dashboards.map((dashboard) => {
     const item = el('button');
     item.type = 'button';
@@ -55,6 +57,7 @@ function populateDashboardIcons(dashboards) {
   const items = dashboards.map((dashboard) => {
     const button = el('button', 'dash-icon');
     button.type = 'button';
+    button.dataset.id = dashboard.id;
     const icon = dashboardIcon(dashboard.id);
     if (icon) button.textContent = icon;
     else button.append(el('span', 'dash-letter', (dashboard.name || '?').trim().charAt(0).toUpperCase()));
@@ -251,7 +254,8 @@ function openSetup(errorText) {
     insecure: "Opened over plain HTTP, the browser can't keep the screen on; use the https address.",
     unsupported: "This browser can't keep the screen on.",
   }[screenState()];
-  const dashboards = Object.values(state.dashboards).sort((a, b) => a.name.localeCompare(b.name));
+  // in the order dragged in the row of symbols, the rest by name
+  const dashboards = sortDashboards(Object.values(state.dashboards));
   $('kiosk-dashboard').replaceChildren(...dashboards.map((dashboard) => {
     const option = el('option', null, dashboard.name);
     option.value = dashboard.id;
@@ -304,6 +308,11 @@ $('setup').addEventListener('close', () => {
 });
 $('setup-done').addEventListener('click', () => $('setup').close());
 $('fit-toggle').addEventListener('change', (event) => setFit(event.target.checked));
+// Hold and drag a symbol to put the dashboards in another order (not in kiosk mode)
+enableIconDrag($('dashboard-icons'), {
+  enabled: () => !isKiosk(),
+  onDrop: (ids) => saveDashboardOrder(ids).catch((error) => console.error(error)),
+});
 // Name with a menu, or a row of symbols at the top
 $('nav-select').addEventListener('change', (event) => {
   setNav(event.target.value);

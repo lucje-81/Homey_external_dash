@@ -10,6 +10,7 @@ import { STORAGE_KEY, params, state } from './state.js';
 
 const ICONS_KEY = `${STORAGE_KEY}:dashboard-icons`;
 const NAV_KEY = `${STORAGE_KEY}:nav`;
+const ORDER_KEY = `${STORAGE_KEY}:dashboard-order`;
 const LOCAL_URI = 'homey:local:webdashboard';
 
 // Offered in the picker; any other emoji can be typed or pasted
@@ -17,6 +18,7 @@ export const SUGGESTED_ICONS = ['🏠', '🛋️', '🛏️', '🍳', '🚿', '�
   '🚪', '🌿', '🌳', '🏊', '🎵', '📺', '🧺', '🧹', '🐾', '👶', '🏢', '🛠️', '📊', '⭐', '🎄', '🏚️'];
 
 let icons = {};
+let order = [];
 let onChange = () => {};
 let nav = 'name';
 
@@ -42,14 +44,53 @@ export function dashboardIcon(id) {
 export async function loadDashboardIcons() {
   if (!proxied()) {
     icons = readLocal();
+    try {
+      order = JSON.parse(localStorage.getItem(ORDER_KEY) || '[]') || [];
+    } catch {
+      order = [];
+    }
     return;
   }
-  icons = (await state.client.api('GET', '/local/dashboard-icons').catch(() => null)) ?? icons;
+  const [loadedIcons, loadedOrder] = await Promise.all([
+    state.client.api('GET', '/local/dashboard-icons').catch(() => null),
+    state.client.api('GET', '/local/dashboard-order').catch(() => null),
+  ]);
+  icons = loadedIcons ?? icons;
+  order = Array.isArray(loadedOrder) ? loadedOrder : order;
 }
 
 export function watchDashboardIcons(handler) {
   onChange = handler;
-  if (proxied()) subscribe(LOCAL_URI, 'dashboard-icons', apply);
+  if (!proxied()) return;
+  subscribe(LOCAL_URI, 'dashboard-icons', apply);
+  subscribe(LOCAL_URI, 'dashboard-order', (next) => {
+    order = Array.isArray(next) ? next : [];
+    onChange();
+  });
+}
+
+// ----- The order of the dashboards: as dragged in the row of symbols, the rest after them by name -----
+
+export function sortDashboards(dashboards) {
+  const rank = (id) => {
+    const i = order.indexOf(id);
+    return i < 0 ? Infinity : i;
+  };
+  return [...dashboards].sort((a, b) => rank(a.id) - rank(b.id) || a.name.localeCompare(b.name));
+}
+
+export async function saveDashboardOrder(ids) {
+  order = ids.slice();
+  onChange();
+  if (!proxied()) {
+    try {
+      localStorage.setItem(ORDER_KEY, JSON.stringify(order));
+    } catch {
+      // Storage can be unavailable; the order then lasts for this visit.
+    }
+    return;
+  }
+  order = (await state.client.api('PUT', '/local/dashboard-order', { order })) ?? order;
 }
 
 export async function saveDashboardIcon(id, icon) {
