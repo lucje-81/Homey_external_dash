@@ -276,6 +276,10 @@ function openSetup(errorText) {
   const proxy = config.proxy === true;
   $('setup-token-group').hidden = proxy;
   $('setup-token').required = !proxy;
+  // Not used behind the proxy: empty and switched off, so the browser's password manager doesn't take the closing of
+  // Settings for a sign-in and offer to save a "password"
+  $('setup-token').disabled = proxy;
+  if (proxy) $('setup-token').value = '';
   if (proxy) {
     $('setup-url-group').hidden = true;
     $('setup-url').required = false;
@@ -351,6 +355,8 @@ $('pairing-use-key').addEventListener('click', () => {
 });
 
 $('setup-form').addEventListener('submit', () => {
+  // Behind the proxy there is nothing to connect: Enter in a field only closes Settings
+  if (state.config?.proxy === true) return;
   const token = $('setup-token').value.trim();
   writeStoredConfig(servedByHomey ? { token } : { homeyUrl: $('setup-url').value.trim(), token });
   location.reload();
