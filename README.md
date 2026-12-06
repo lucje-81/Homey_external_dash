@@ -14,6 +14,16 @@ ingebouwde widgets én de widgets van apps. Deze versie vult aan wat er nog ontb
   aanmaken, hernoemen en verwijderen, de tekst van notities aanpassen
 - Webpagina-widgets die inbedden weigeren, toont de server alsnog
 - Flows kunnen een dashboard tonen of een widget uitlichten, op één scherm of op alle
+- Wisselen van dashboard met symbolen bovenaan (🏠 💡 🔥 …), in eigen volgorde te slepen, ook in kioskmodus
+- Licht, donker of automatisch thema
+- Kolommen die samen eindigen (de ruimte wordt tussen de widgets verdeeld), per kolom uit te zetten
+- Een widgettitel die een ander dashboard opent
+- Camera's in eigen verhouding (16:9, 4:3, staand …), passend of vullend
+- Eigen widgets vanuit de server: **Spotify** (zoeken, playlists, wachtrij, toestellen) en **Radio** (zenders zoeken,
+  favorieten, spelen op Homey-luidsprekers, UPnP/DLNA-spelers op het netwerk of het scherm zelf)
+- Een Android Auto-app voor de auto (zie verder)
+- Samen met de app [Compact Widgets](https://github.com/lucje-81/Homey_compact_widgets): compacte widgets voor energie,
+  verwarming, laadpaal, huishoudtoestellen, poorten, tv en muziek
 
 **De server**
 
@@ -221,6 +231,10 @@ webdashboard. Tien foute sleutels na elkaar vanaf één adres: vijf minuten wach
   Homey-app ingesteld is (standaard: alle).
 - Webpagina's waarvoor je moet inloggen, werken via de server meestal niet.
 - De pictogrammen van de nieuwe bedieningen zijn eigen tekeningen, niet die van Athom.
+- Een ingebouwde widgetsoort die Athom later aan de Homey-app toevoegt, kent dit dashboard pas na een aanpassing: hij
+  toont dan *"… is only available in the Homey mobile app"*. Homey heeft geen lijst van zijn ingebouwde widgets in de API.
+- Het privé-startscherm uit de Homey-app (*Aanpassen*) staat alleen op dat toestel, niet in Homey: maak het hier als
+  gewoon dashboard.
 
 Het formaat van de dashboards is niet officieel gedocumenteerd door Athom. Een Homey-update kan dus iets veranderen.
 Nieuwe widgets en notitieteksten worden bewaard zoals de Homey-app ze verwacht (afgeleid uit hoe de widgets ze lezen),
