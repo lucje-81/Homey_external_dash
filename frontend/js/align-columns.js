@@ -1,5 +1,7 @@
-// Columns that end together: when columns are nearly as long as the longest, an app widget in each grows by the
-// difference (its own background runs on), so their bottoms line up. A column can be set to keep its own height (in
+// Columns that end together: when columns are nearly as long as the longest, their bottoms line up. In a column with
+// two or more widgets the difference goes between the widgets (the first stays at the top, the last moves down to the
+// common bottom); a column with one widget lets that one grow, when it is an app widget (an iframe that reports its
+// own height; its own background runs on, and Compact Widgets spread the room between their cards). A column can be set to keep its own height (in
 // edit mode, ⇕ under the column; kept per dashboard, by the proxy when there is one). Which ones: from the longest down, until a clear
 // jump (more than JUMP of the longest between one column and the next shorter one) or MAX short of the longest; a
 // column after that stays as it is. The widget that grows is the lowest app widget of the column (an iframe that
@@ -114,6 +116,10 @@ function run() {
     frame.style.height = `${baseHeight(frame)}px`;
     delete frame.dataset.alignExtra;
   }
+  for (const column of columns) {
+    column.style.minHeight = '';
+    column.style.justifyContent = '';
+  }
   watch(columns);
   if (!enabled || columns.length < 2 || document.documentElement.classList.contains('editing')) return;
   // columns set to keep their own height take no part: not measured, not stretched
@@ -131,6 +137,13 @@ function run() {
   columns.forEach((column, i) => {
     const gap = tallest - heights[i];
     if (heights[i] < 0 || gap < 1 || heights[i] < floor) return;
+    // two or more widgets: the room goes between them
+    const widgets = [...column.querySelectorAll(':scope > .widget')].filter((w) => w.offsetHeight > 0);
+    if (widgets.length >= 2) {
+      column.style.minHeight = `${tallest}px`;
+      column.style.justifyContent = 'space-between';
+      return;
+    }
     const frame = absorber(column);
     if (!frame) return;
     frame.style.height = `${baseHeight(frame) + gap}px`;
