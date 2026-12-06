@@ -103,8 +103,9 @@ curl -H "Authorization: Bearer <sleutel>" <HOMEY_URL>/api/manager/system/
   geldt per browser; voor één adres kan het ook met `?nav=icons` of `?nav=name`. Houd een symbool ingedrukt en sleep het om de
   volgorde te wijzigen (met de muis: gewoon slepen); de proxy bewaart de volgorde, ook het dashboardmenu volgt ze. Ook in kioskmodus, om snel te
   wisselen: dan zonder ⋯, 🛠️ en ⚙️, en na twee minuten zonder aanraking terug naar het eigen dashboard.
-- **Kolommen eindigen samen:** kolommen die bijna even lang zijn als de langste eindigen op dezelfde hoogte: de onderste
-  app-widget van elke kolom wordt zoveel hoger (zijn eigen achtergrond loopt door). Welke kolommen: van de langste naar
+- **Kolommen eindigen samen:** kolommen die bijna even lang zijn als de langste eindigen op dezelfde hoogte. In een kolom
+  met meerdere widgets komt het verschil tussen de widgets (de eerste blijft bovenaan, de laatste zakt naar de
+  gemeenschappelijke onderkant); een kolom met één app-widget laat die widget zoveel hoger worden. Welke kolommen: van de langste naar
   beneden, tot een duidelijke sprong (meer dan 8% van de langste); een kolom die duidelijk korter is, blijft zoals ze is.
   Niet in bewerkmodus; uit te zetten bij *Instellingen* → *Kolommen eindigen samen* (per browser).
   Een kolom die haar eigen hoogte moet houden: in bewerkmodus ⇕ onder de kolom uitzetten (per dashboard bewaard).
