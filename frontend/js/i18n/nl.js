@@ -61,6 +61,16 @@ export const NL = {
   Theme: 'Thema',
   'Automatic (follows this device)': 'Automatisch (volgt dit toestel)',
   'Always light': 'Altijd licht',
+  'Dashboards at the top': 'Dashboards bovenaan',
+  'Name with a menu': 'Naam met menu',
+  Symbols: 'Symbolen',
+  "Symbols: one per dashboard side by side, tap one to switch. Choose a dashboard's symbol under its name in the dashboard menu.":
+    'Symbolen: één per dashboard naast elkaar, tik erop om te wisselen. Het symbool van een dashboard kies je bij "Naam en symbool" in het dashboardmenu (⋯).',
+  Symbol: 'Symbool',
+  'Name and symbol': 'Naam en symbool',
+  'Or type or paste a symbol': 'Of typ of plak een ander symbool',
+  More: 'Meer',
+  'Name and symbol of “{name}”': 'Naam en symbool van “{name}”',
   'Always dark': 'Altijd donker',
   'Light or dark for this browser. Widgets of apps follow it too.': 'Licht of donker voor deze browser. Widgets van apps volgen mee.',
   'Shrinks the dashboard until all its columns fit, instead of scrolling sideways.':

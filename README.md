@@ -96,6 +96,11 @@ curl -H "Authorization: Bearer <sleutel>" <HOMEY_URL>/api/manager/system/
   - **Vertrouwd**: zoals in de Homey-app; de widget kan dan alles wat de API-sleutel mag. Alleen voor apps die je vertrouwt.
 
   Je keuze wordt in `./data/widget-modes.json` bewaard en geldt voor alle schermen.
+- **Symbolen in plaats van de naam:** *Instellingen* → *Dashboards bovenaan* → *Symbolen* toont bovenaan één symbool per
+  dashboard naast elkaar (het getoonde licht op); tik erop om te wisselen. Bewerken en Instellingen worden 🛠️ en ⚙️, ⋯
+  opent het dashboardmenu. Het symbool van een dashboard kies je bij het aanmaken, of later via ⋯ → *Naam en symbool*;
+  de proxy bewaart het, dus elke browser toont hetzelfde. Een dashboard zonder symbool toont zijn eerste letter. De keuze
+  geldt per browser; voor één adres kan het ook met `?nav=icons` of `?nav=name`.
 - **Licht of donker:** *Instellingen* → *Thema*: *Automatisch* volgt het toestel (de licht/donker-instelling van je
   computer, tablet of gsm), of kies *Altijd licht* of *Altijd donker* voor deze browser. App-widgets volgen mee. Voor
   één adres kan het ook met `?theme=dark` of `?theme=light`.

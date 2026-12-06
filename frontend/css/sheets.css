@@ -426,3 +426,10 @@ textarea.ws-input { min-height: 140px; resize: vertical; }
 .ws-field .ws-label { flex: none; }
 .ws-field-input { flex: 1; min-width: 0; border: 0; background: none; color: var(--text-primary); font: inherit; font-size: 17px; text-align: right; outline: none; }
 .ws-field-input::placeholder { color: var(--text-secondary); }
+
+/* The symbol of a dashboard (js/edit-extra.js, askName) */
+.icon-picker { display: grid; grid-template-columns: repeat(auto-fill, minmax(44px, 1fr)); gap: 6px; padding: 10px; }
+.icon-choice { height: 44px; border: 0; border-radius: 12px; background: var(--control); font-size: 22px; line-height: 1; cursor: pointer; color: inherit; }
+.icon-choice.is-none { font-size: 12px; font-weight: 600; }
+.icon-choice.is-selected { box-shadow: inset 0 0 0 2px var(--shortcut); background: color-mix(in srgb, var(--shortcut) 18%, var(--control)); }
+.icon-own { padding: 10px 16px 14px; font-size: 15px; }

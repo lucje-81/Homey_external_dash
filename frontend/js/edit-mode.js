@@ -9,6 +9,7 @@ import { isKiosk } from './kiosk.js';
 import { openWidgetSettings } from './sheets/widget-settings.js';
 import { state } from './state.js';
 import { dragJustEnded, enableDrag } from './edit-drag.js';
+import { t } from './i18n.js';
 
 let menu = null; // The open widget menu, if any.
 let menuAnchor = null; // Its widget's ••• button.
@@ -20,8 +21,21 @@ export function isEditing() {
 export function setEditing(on) {
   closeMenu();
   document.documentElement.classList.toggle('editing', on);
-  $('edit-button').textContent = on ? 'Done' : 'Edit';
+  setEditingLabel();
   $('edit-button').classList.toggle('is-done', on);
+}
+
+// Words on the Edit and Settings buttons; with the row of symbols at the top, symbols (the words as tooltips)
+export function setEditingLabel() {
+  const on = isEditing();
+  const symbols = document.documentElement.classList.contains('nav-icons');
+  const edit = $('edit-button'), settings = $('settings-button');
+  edit.textContent = symbols ? (on ? '✓' : '🛠️') : (on ? 'Done' : 'Edit');
+  settings.textContent = symbols ? '⚙️' : 'Settings';
+  edit.title = symbols ? t(on ? 'Done' : 'Edit') : '';
+  settings.title = symbols ? t('Settings') : '';
+  edit.classList.toggle('is-symbol', symbols);
+  settings.classList.toggle('is-symbol', symbols);
 }
 
 function closeMenu() {

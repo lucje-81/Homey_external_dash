@@ -43,6 +43,26 @@ button, input, select { font: inherit; color: inherit; }
 .title-switch[data-single] { cursor: default; }
 .title-switch[data-single] .title-caret, .kiosk .title-caret { display: none; }
 .kiosk .title-switch { cursor: default; }
+/* Dashboards as a row of symbols (Settings → Dashboards at the top → Symbols, js/dashboard-icons.js): the shown one
+   lit, the others dimmed; it scrolls sideways when there are more than fit. In kiosk mode only the name, as before. */
+.dash-icons { display: none; min-width: 0; gap: 6px; overflow-x: auto; scrollbar-width: none; padding: 2px; }
+.dash-icons::-webkit-scrollbar { display: none; }
+.nav-icons .dash-icons { display: flex; }
+.nav-icons .bar h1 { display: none; }
+.nav-icons.kiosk .bar h1 { display: block; }
+.nav-icons.kiosk .dash-icons { display: none; }
+.dash-icon { flex: none; width: 48px; height: 48px; display: inline-flex; align-items: center; justify-content: center; border: 0; border-radius: 14px;
+  background: transparent; color: inherit; font-size: 26px; line-height: 1; cursor: pointer; opacity: .5; filter: grayscale(.6);
+  transition: opacity .2s, filter .2s, background .2s, transform .1s; }
+.dash-icon:hover { opacity: .85; filter: none; }
+.dash-icon:active { transform: scale(.94); }
+.dash-icon[aria-current="page"] { opacity: 1; filter: none; background: var(--control);
+  box-shadow: 0 0 0 2px var(--shortcut), 0 0 16px -2px color-mix(in srgb, var(--shortcut) 70%, transparent); }
+.dash-letter { width: 30px; height: 30px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center;
+  font-size: 15px; font-weight: 700; background: var(--control); }
+.dash-icon[aria-current="page"] .dash-letter { background: var(--shortcut); color: #fff; }
+.dash-more { font-size: 22px; font-weight: 700; opacity: .7; filter: none; }
+.round-button.is-symbol { width: 44px; height: 44px; padding: 0; display: inline-flex; align-items: center; justify-content: center; font-size: 21px; line-height: 1; }
 .dashboard-menu {
   position: fixed;
   z-index: 6;
