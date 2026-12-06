@@ -10,6 +10,7 @@ import { t } from './i18n.js';
 import { fitBoard } from './fit.js';
 import { state } from './state.js';
 import { WIDGETS, widgetTypeName } from './widgets/index.js';
+import { alignColumns } from './align-columns.js';
 
 // The board's widgets by id: the settings each was drawn with, its section and its cleanup. A highlight can lift one
 // (highlight.js).
@@ -117,6 +118,7 @@ export async function renderDashboard() {
     $('dashboard-name').textContent = 'Homey';
     note(board, t('No dashboards yet. Create one with the name at the top (Homey → New Dashboard) or in the Homey app.'));
     fitBoard();
+  alignColumns();
     return;
   }
   $('dashboard-name').textContent = dashboard.name;
@@ -142,6 +144,7 @@ export async function renderDashboard() {
   }
   board.append(addColumnButton(dashboard.id));
   fitBoard();
+  alignColumns();
 }
 
 // Brings the drawn board in line with the shown dashboard after it changed. Draws it all again when it is another
@@ -175,6 +178,7 @@ export function updateBoard() {
     }
   }
   fitBoard();
+  alignColumns();
 }
 
 // Draws these widgets again in their place, e.g. after the way an app widget runs changed (widget-modes.js).

@@ -62,6 +62,9 @@ export const NL = {
   'Automatic (follows this device)': 'Automatisch (volgt dit toestel)',
   'Always light': 'Altijd licht',
   'Dashboards at the top': 'Dashboards bovenaan',
+  'Columns end together': 'Kolommen eindigen samen',
+  'Columns that are nearly as long as the longest end at the same height: a widget in each grows a little. A column that is clearly shorter stays as it is.':
+    'Kolommen die bijna even lang zijn als de langste eindigen op dezelfde hoogte: een widget in elk wordt iets hoger. Een kolom die duidelijk korter is, blijft zoals ze is.',
   'Name with a menu': 'Naam met menu',
   Symbols: 'Symbolen',
   "Symbols: one per dashboard side by side, tap one to switch. Choose a dashboard's symbol under its name in the dashboard menu.":

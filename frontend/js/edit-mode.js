@@ -10,6 +10,7 @@ import { openWidgetSettings } from './sheets/widget-settings.js';
 import { state } from './state.js';
 import { dragJustEnded, enableDrag } from './edit-drag.js';
 import { t } from './i18n.js';
+import { alignColumns } from './align-columns.js';
 
 let menu = null; // The open widget menu, if any.
 let menuAnchor = null; // Its widget's ••• button.
@@ -22,6 +23,7 @@ export function setEditing(on) {
   closeMenu();
   document.documentElement.classList.toggle('editing', on);
   setEditingLabel();
+  alignColumns();
   $('edit-button').classList.toggle('is-done', on);
 }
 

@@ -13,6 +13,7 @@ import { initFit, isFit, setFit } from './fit.js';
 import { getTheme, initTheme, setTheme } from './theme.js';
 import { dashboardIcon, getNav, initNav, loadDashboardIcons, saveDashboardOrder, setNav, sortDashboards, watchDashboardIcons } from './dashboard-icons.js';
 import { enableIconDrag } from './nav-drag.js';
+import { isAlignColumns, setAlignColumns } from './align-columns.js';
 import { $, darkQuery, el } from './dom.js';
 import { DASHBOARD_ICON } from './icons.js';
 import { createClient } from './homey-api.js';
@@ -246,6 +247,7 @@ function openSetup(errorText) {
   $('fit-toggle').checked = isFit();
   $('theme-select').value = getTheme();
   $('nav-select').value = getNav();
+  $('align-toggle').checked = isAlignColumns();
   $('kiosk-toggle').checked = isKiosk();
   $('kiosk-screen').hidden = !isKiosk();
   $('kiosk-screen').textContent = {
@@ -313,6 +315,7 @@ enableIconDrag($('dashboard-icons'), {
   enabled: () => !isKiosk(),
   onDrop: (ids) => saveDashboardOrder(ids).catch((error) => console.error(error)),
 });
+$('align-toggle').addEventListener('change', (event) => setAlignColumns(event.target.checked));
 // Name with a menu, or a row of symbols at the top
 $('nav-select').addEventListener('change', (event) => {
   setNav(event.target.value);

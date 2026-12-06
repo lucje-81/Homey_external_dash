@@ -3,6 +3,7 @@
 import { isDarkMode } from './dom.js';
 import { subscribe } from './realtime.js';
 import { state } from './state.js';
+import { alignColumns } from './align-columns.js';
 
 const CROSSFRAME_PREFIX = 'CF2_MESSAGE';
 
@@ -125,6 +126,8 @@ export function applyWidgetHeight(iframe, height) {
   if (typeof height === 'string' && height.trim().endsWith('%')) {
     const percent = parseFloat(height);
     if (percent > 0) {
+      delete iframe.dataset.baseHeight;
+      delete iframe.dataset.alignExtra;
       iframe.style.height = 'auto';
       iframe.style.aspectRatio = `100 / ${percent}`;
     }
@@ -132,8 +135,14 @@ export function applyWidgetHeight(iframe, height) {
   }
   const pixels = Number(height);
   if (height != null && pixels > 0) {
+    // a widget that measures its window reports the height the alignment gave it: that is no new height of its own
+    const extra = Number(iframe.dataset.alignExtra) || 0;
+    if (extra > 0 && Math.abs(pixels - (Number(iframe.dataset.baseHeight) + extra)) <= 1) return;
     iframe.style.aspectRatio = '';
-    iframe.style.height = `${pixels}px`;
+    // the alignment of the columns (align-columns.js) may add to it: it starts again from this height
+    iframe.dataset.baseHeight = String(pixels);
+    iframe.style.height = `${pixels + (Number(iframe.dataset.alignExtra) || 0)}px`;
+    alignColumns();
   }
 }
 
