@@ -437,6 +437,12 @@ const carApp = require('./car-app.js')({
   announce: (event, payload) => realtimeNamespace.to(LOCAL_URI).emit(LOCAL_URI, event, payload),
 });
 
+// Spotify straight from this server (spotify.js): sign-in once from Settings, then what plays and the controls
+const spotify = require('./spotify.js')({
+  readJson, writeJson, send, readBody, log, requestOrigin, isSameOrigin,
+  announce: (event, payload) => realtimeNamespace.to(LOCAL_URI).emit(LOCAL_URI, event, payload),
+});
+
 let frameUrls = { at: 0, urls: new Set() };
 
 async function frameAllowed(href) {
@@ -972,6 +978,16 @@ async function handle(req, res) {
     });
   }
 
+  if (pathname === '/spotify/login' || pathname === '/spotify/callback' || pathname === '/spotify/widget') {
+    if (!isAuthenticated(req)) return send(res, 302, '', { Location: '/login' });
+    if (pathname === '/spotify/login') return spotify.login(req, res);
+    if (pathname === '/spotify/widget') return serveStatic(req, res, path.join(publicRoot, 'spotify.html'));
+    return spotify.callback(req, res, new URL(req.url, 'http://local').searchParams);
+  }
+  if (pathname.startsWith('/local/spotify/')) {
+    if (!isAuthenticated(req)) return send(res, 401, { error: 'Niet aangemeld' });
+    return spotify.handleLocal(req, res, pathname);
+  }
   if (pathname.startsWith('/local/')) return handleLocal(req, res, pathname);
   if (pathname.startsWith('/app/v1/')) return carApp.handleApp(req, res, pathname);
   if (pathname.startsWith('/flow/')) return handleFlow(req, res, pathname, new URL(req.url, 'http://local').searchParams);

@@ -63,6 +63,18 @@ export const NL = {
   'Always light': 'Altijd licht',
   'Dashboards at the top': 'Dashboards bovenaan',
   'Columns end together': 'Kolommen eindigen samen',
+  'This dashboard': 'Dit dashboard',
+  'Loading…': 'Laden…',
+  'Nothing playing': 'Er speelt niets',
+  'Choose a device': 'Kies een toestel',
+  'Connect Spotify': 'Spotify koppelen',
+  'Your playlists': 'Je playlists',
+  'Connect your Spotify account once, to show what plays and operate it here.': 'Koppel eenmalig je Spotify-account, om te zien wat speelt en het hier te bedienen.',
+  'No Spotify device found. Open Spotify on a speaker, phone or computer first.': 'Geen Spotify-toestel gevonden. Open eerst Spotify op een luidspreker, gsm of computer.',
+  'No active Spotify device: choose one.': 'Geen actief Spotify-toestel: kies er een.',
+  'Spotify refused this (it needs Premium, or this device does not allow it).': 'Spotify weigert dit (het vraagt Premium, of dit toestel staat het niet toe).',
+  'Spotify is not set up: put SPOTIFY_CLIENT_ID and SPOTIFY_CLIENT_SECRET in the .env of the container and start it again (see the README).':
+    'Spotify is niet ingesteld: zet SPOTIFY_CLIENT_ID en SPOTIFY_CLIENT_SECRET in de .env van de container en start die opnieuw (zie de README).',
   'Ends together with the other columns: tap to keep its own height': 'Eindigt samen met de andere kolommen: tik om haar eigen hoogte te houden',
   'Keeps its own height: tap to end together with the other columns': 'Houdt haar eigen hoogte: tik om samen met de andere kolommen te eindigen',
   'Columns that are nearly as long as the longest end at the same height: a widget in each grows a little. A column that is clearly shorter stays as it is.':

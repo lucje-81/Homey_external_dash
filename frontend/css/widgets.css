@@ -495,3 +495,62 @@ dialog.timeline-dialog::backdrop { background: rgb(0 0 0 / 0.5); }
 /* A camera with its own proportions (widget-layout.js): the frame sets the shape, the picture fills it. */
 .snapshot.has-layout { position: relative; }
 .snapshot.has-layout img, .snapshot.has-layout video { display: block; background: #000000; }
+
+/* ----- Spotify (js/widgets/spotify.js): cover, controls, device, playlists, over the blurred cover ----- */
+.sp { position: relative; isolation: isolate; overflow: hidden; border-radius: 16px; background: var(--panel); color: var(--text-primary); padding: 14px; }
+.sp-bg { position: absolute; inset: -40px; z-index: -1; background-size: cover; background-position: center; filter: blur(34px) saturate(1.5); opacity: .5; }
+.sp-bg::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, transparent, color-mix(in srgb, var(--panel) 70%, transparent)); }
+.sp-note { font-size: 14px; line-height: 1.45; color: var(--text-secondary); }
+.sp-connect { display: grid; gap: 12px; justify-items: start; }
+.sp-btn { display: inline-flex; align-items: center; justify-content: center; height: 42px; padding: 0 20px; border-radius: 21px; border: 0; font: inherit; font-weight: 700; text-decoration: none; cursor: pointer; }
+.sp-primary { background: #1db954; color: #fff; }
+.sp-top { display: flex; gap: 14px; align-items: center; min-width: 0; }
+.sp-art { flex: none; width: 42%; max-width: 170px; aspect-ratio: 1; border-radius: 12px; overflow: hidden; box-shadow: 0 10px 28px -10px rgb(0 0 0 / .6); background: var(--tile); }
+.sp-art img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.sp-art-empty { width: 100%; height: 100%; display: grid; place-items: center; color: var(--text-muted); }
+.sp-art-empty svg { width: 40%; height: 40%; }
+.sp-info { flex: 1; min-width: 0; display: grid; gap: 3px; align-content: center; }
+.sp-track { font-size: 19px; font-weight: 700; line-height: 1.2; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.sp-artist { font-size: 14px; color: var(--text-secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sp-album { font-size: 12px; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sp-device { justify-self: start; display: inline-flex; align-items: center; gap: 6px; max-width: 100%; margin-top: 6px; padding: 5px 11px 5px 8px; border: 0; border-radius: 14px;
+  background: color-mix(in srgb, #1db954 18%, transparent); color: #1db954; font: inherit; font-size: 12px; font-weight: 700; cursor: pointer; }
+.sp-device svg { flex: none; width: 15px; height: 15px; }
+.sp-device span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sp-devices { display: grid; gap: 4px; margin-top: 10px; padding: 6px; border-radius: 12px; background: color-mix(in srgb, var(--tile) 80%, transparent); }
+.sp-dev { display: flex; align-items: center; gap: 10px; padding: 9px 10px; border: 0; border-radius: 9px; background: none; color: inherit; font: inherit; font-size: 14px; text-align: left; cursor: pointer; }
+.sp-dev:hover { background: var(--tile-filled); }
+.sp-dev.is-active { color: #1db954; font-weight: 700; }
+.sp-dev i { margin-left: auto; font-style: normal; font-size: 10px; }
+.sp-dev:disabled { opacity: .45; cursor: default; }
+.sp-progress { margin-top: 14px; }
+.sp-bar { height: 5px; border-radius: 3px; background: color-mix(in srgb, var(--text-primary) 18%, transparent); overflow: hidden; }
+.sp-bar i { display: block; height: 100%; border-radius: 3px; background: var(--text-primary); transition: width 1s linear; }
+.sp-times { display: flex; justify-content: space-between; margin-top: 4px; font-size: 11px; color: var(--text-secondary); font-variant-numeric: tabular-nums; }
+.sp-controls { display: flex; align-items: center; justify-content: space-between; margin: 8px auto 0; max-width: 320px; }
+.sp-ctl { position: relative; width: 44px; height: 44px; display: grid; place-items: center; border: 0; border-radius: 50%; background: none; color: var(--text-primary); cursor: pointer; transition: transform .1s; }
+.sp-ctl:active { transform: scale(.92); }
+.sp-ctl svg { width: 24px; height: 24px; }
+.sp-ctl.is-on { color: #1db954; }
+.sp-ctl.is-on::after { content: ""; position: absolute; bottom: 4px; width: 4px; height: 4px; border-radius: 50%; background: #1db954; }
+.sp-ctl b { position: absolute; top: 9px; right: 8px; font-size: 9px; }
+.sp-play { width: 58px; height: 58px; background: #1db954; color: #fff; box-shadow: 0 6px 18px -6px #1db954; }
+.sp-play svg { width: 28px; height: 28px; }
+.sp-volume { display: flex; align-items: center; gap: 10px; margin-top: 8px; color: var(--text-secondary); }
+.sp-volume svg { flex: none; width: 20px; height: 20px; }
+.sp-volume input { flex: 1; min-width: 0; accent-color: #1db954; }
+.sp-volume span { width: 28px; text-align: right; font-size: 12px; font-variant-numeric: tabular-nums; }
+.sp-error { margin-top: 8px; padding: 8px 10px; border-radius: 10px; background: color-mix(in srgb, #e0433f 16%, transparent); color: #e0433f; font-size: 13px; }
+.sp-label { margin: 14px 2px 6px; font-size: 11px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--text-secondary); }
+.sp-lists { display: flex; gap: 10px; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; }
+.sp-lists::-webkit-scrollbar { display: none; }
+.sp-list { flex: none; width: 84px; display: grid; gap: 5px; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.sp-cover { width: 84px; height: 84px; border-radius: 10px; overflow: hidden; background: var(--tile); box-shadow: 0 4px 12px -6px rgb(0 0 0 / .5); }
+.sp-cover img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.sp-list.is-playing .sp-cover { box-shadow: 0 0 0 2px #1db954; }
+.sp-list-name { font-size: 12px; font-weight: 600; line-height: 1.25; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.sp-list.is-playing .sp-list-name { color: #1db954; }
+/* As a page of its own (/spotify/widget) */
+.sp-page { margin: 0; min-height: 100vh; display: grid; place-items: start center; padding: 16px; background: var(--bg); color: var(--text-primary);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+.sp-page .sp { width: min(100%, 460px); }

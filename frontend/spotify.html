@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Spotify · Homey</title>
+  <link rel="stylesheet" href="/css/tokens.css">
+  <link rel="stylesheet" href="/css/widgets.css">
+</head>
+<!-- Spotify as a page of its own: the same widget as on the dashboard (js/widgets/spotify.js) -->
+<body class="sp-page">
+  <div id="spotify"></div>
+  <script type="module">
+    import { mountSpotify } from '/js/widgets/spotify.js';
+    const NL = {
+      'Loading…': 'Laden…', 'Nothing playing': 'Er speelt niets', 'Choose a device': 'Kies een toestel',
+      'Connect Spotify': 'Spotify koppelen', 'Your playlists': 'Je playlists', Volume: 'Volume',
+      'Connect your Spotify account once, to show what plays and operate it here.': 'Koppel eenmalig je Spotify-account, om te zien wat speelt en het hier te bedienen.',
+      'No Spotify device found. Open Spotify on a speaker, phone or computer first.': 'Geen Spotify-toestel gevonden. Open eerst Spotify op een luidspreker, gsm of computer.',
+      'No active Spotify device: choose one.': 'Geen actief Spotify-toestel: kies er een.',
+      'Spotify refused this (it needs Premium, or this device does not allow it).': 'Spotify weigert dit (het vraagt Premium, of dit toestel staat het niet toe).',
+    };
+    const t = (s) => (navigator.language || '').startsWith('nl') ? NL[s] ?? s : s;
+    const params = new URLSearchParams(location.search);
+    if (params.get('theme') === 'dark' || params.get('theme') === 'light') document.documentElement.dataset.theme = params.get('theme');
+    const host = document.getElementById('spotify');
+    mountSpotify({ body: host, setTitle: () => {}, t });
+  </script>
+</body>
+</html>
