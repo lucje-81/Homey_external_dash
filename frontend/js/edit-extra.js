@@ -138,6 +138,14 @@ export async function openAddWidget(dashboardId, column) {
       const group = section(list, t(heading));
       for (const type of shown) row(group, t(widgetTypeName(type)), '', () => add(newWidget(type)));
     }
+    // Spotify, from this dashboard's own server: a web frame on /spotify/widget, drawn as the widget
+    if (state.config?.proxy === true && matches('Spotify')) {
+      const group = section(list, t('This dashboard'));
+      row(group, 'Spotify', '', () => add(newWidget('web_frame', {
+        title: 'Spotify',
+        data: { url: `${location.origin}/spotify/widget`, height: { type: 1, value: 420 }, scrollEnabled: false },
+      })));
+    }
     // App widgets, by app.
     const byApp = new Map();
     for (const definition of appWidgets) {

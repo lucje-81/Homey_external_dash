@@ -109,6 +109,17 @@ curl -H "Authorization: Bearer <sleutel>" <HOMEY_URL>/api/manager/system/
   beneden, tot een duidelijke sprong (meer dan 8% van de langste); een kolom die duidelijk korter is, blijft zoals ze is.
   Niet in bewerkmodus; uit te zetten bij *Instellingen* → *Kolommen eindigen samen* (per browser).
   Een kolom die haar eigen hoogte moet houden: in bewerkmodus ⇕ onder de kolom uitzetten (per dashboard bewaard).
+- **Spotify:** rechtstreeks vanuit deze server (niet via Homey): wat speelt met de albumhoes, afspeelknoppen, shuffle en
+  herhalen, volume, het Spotify Connect-toestel waarop het speelt (tik om te wisselen) en je playlists om met één tik te
+  starten. Werkt in het webdashboard (de Homey-app toont de pagina niet, want die vraagt de aanmelding van dit dashboard).
+  1. Maak op developer.spotify.com (met je Premium-account) een app aan: *Web API* aangevinkt, als *Redirect URI*
+     `https://<adres van je dashboard>/spotify/callback`.
+  2. Zet de *Client ID* en het *Client secret* in `.env` als `SPOTIFY_CLIENT_ID=` en `SPOTIFY_CLIENT_SECRET=`, en start
+     de container opnieuw (`docker compose up -d --build`).
+  3. In bewerkmodus: *Widget toevoegen* → *Dit dashboard* → *Spotify* (een Webpagina naar `/spotify/widget`), dan in de
+     widget *Spotify koppelen* en aanmelden bij Spotify. De sleutels blijven in `data/spotify.json` op de server.
+  Ook als losse pagina op `/spotify/widget`. Spotify staat voor zulke apps maximaal vijf gebruikers toe, en vraagt
+  Premium van de eigenaar.
 - **Licht of donker:** *Instellingen* → *Thema*: *Automatisch* volgt het toestel (de licht/donker-instelling van je
   computer, tablet of gsm), of kies *Altijd licht* of *Altijd donker* voor deze browser. App-widgets volgen mee. Voor
   één adres kan het ook met `?theme=dark` of `?theme=light`.

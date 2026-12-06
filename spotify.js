@@ -1,0 +1,224 @@
+'use strict';
+
+// Spotify, straight from this server (not through Homey): what plays, the Spotify Connect devices and your playlists,
+// and play / pause / next / previous / volume / shuffle / repeat / start a playlist / move playback to another device.
+//
+// It needs a Spotify app of your own (developer.spotify.com, Development Mode, owner with Premium): SPOTIFY_CLIENT_ID
+// and SPOTIFY_CLIENT_SECRET in .env, and its redirect URI https://<your dashboard>/spotify/callback (or
+// SPOTIFY_REDIRECT_URI). The secret and the tokens stay on this server (data/spotify.json); browsers only see
+// /local/spotify/*, behind the dashboard's sign-in. Connecting is done once, from Settings in the dashboard.
+
+const crypto = require('crypto');
+
+const SCOPES = [
+  'user-read-playback-state', 'user-modify-playback-state', 'user-read-currently-playing',
+  'playlist-read-private', 'playlist-read-collaborative', 'user-library-read',
+].join(' ');
+// (the two base addresses can be changed for tests only)
+const API = process.env.SPOTIFY_TEST_API || 'https://api.spotify.com/v1';
+const ACCOUNTS = process.env.SPOTIFY_TEST_ACCOUNTS || 'https://accounts.spotify.com';
+const PLAYER_TTL = 1500; // several browsers polling share one request
+
+module.exports = function spotify({ readJson, writeJson, send, readBody, log, requestOrigin, isSameOrigin, announce }) {
+  const clientId = (process.env.SPOTIFY_CLIENT_ID || '').trim();
+  const clientSecret = (process.env.SPOTIFY_CLIENT_SECRET || '').trim();
+  const configured = Boolean(clientId && clientSecret);
+  let tokens = readJson('spotify.json', null); // { access, refresh, expires, user }
+  const pending = new Map(); // state → { at, redirect }
+  let player = { at: 0, data: null, promise: null };
+
+  const redirectUri = (req) => (process.env.SPOTIFY_REDIRECT_URI || '').trim() || `${requestOrigin(req)}/spotify/callback`;
+
+  async function tokenRequest(params) {
+    const response = await fetch(`${ACCOUNTS}/api/token`, {
+      method: 'POST',
+      headers: {
+        Authorization: `Basic ${Buffer.from(`${clientId}:${clientSecret}`).toString('base64')}`,
+        'Content-Type': 'application/x-www-form-urlencoded',
+      },
+      body: new URLSearchParams(params).toString(),
+    });
+    const body = await response.json().catch(() => ({}));
+    if (!response.ok) throw Object.assign(new Error(body.error_description || body.error || `Spotify ${response.status}`), { status: response.status });
+    return body;
+  }
+
+  function save(next) {
+    tokens = next;
+    if (tokens) writeJson('spotify.json', tokens);
+    else writeJson('spotify.json', null);
+  }
+
+  async function accessToken() {
+    if (!tokens?.refresh) throw Object.assign(new Error('Spotify is niet gekoppeld'), { status: 409 });
+    if (tokens.access && tokens.expires > Date.now() + 30000) return tokens.access;
+    const body = await tokenRequest({ grant_type: 'refresh_token', refresh_token: tokens.refresh });
+    save({ ...tokens, access: body.access_token, refresh: body.refresh_token || tokens.refresh, expires: Date.now() + (body.expires_in || 3600) * 1000 });
+    return tokens.access;
+  }
+
+  async function api(method, path, body) {
+    const call = async (token) => fetch(`${API}${path}`, {
+      method,
+      headers: { Authorization: `Bearer ${token}`, ...(body ? { 'Content-Type': 'application/json' } : {}) },
+      body: body ? JSON.stringify(body) : undefined,
+    });
+    let response = await call(await accessToken());
+    if (response.status === 401 && tokens) {
+      tokens = { ...tokens, expires: 0 };
+      response = await call(await accessToken());
+    }
+    if (response.status === 204) return null;
+    const text = await response.text();
+    const data = text ? JSON.parse(text) : null;
+    if (!response.ok) {
+      const message = data?.error?.message || `Spotify ${response.status}`;
+      throw Object.assign(new Error(message), { status: response.status, reason: data?.error?.reason });
+    }
+    return data;
+  }
+
+  // What plays, cut to what the widget shows
+  function slimPlayer(p) {
+    if (!p) return { active: false };
+    const item = p.item || null;
+    const images = item?.album?.images || item?.images || item?.show?.images || [];
+    return {
+      active: true,
+      playing: p.is_playing === true,
+      progress: p.progress_ms ?? null,
+      shuffle: p.shuffle_state === true,
+      repeat: p.repeat_state || 'off',
+      device: p.device ? { id: p.device.id, name: p.device.name, type: p.device.type, volume: p.device.volume_percent, canVolume: p.device.supports_volume !== false } : null,
+      context: p.context ? { uri: p.context.uri, type: p.context.type } : null,
+      item: item ? {
+        name: item.name,
+        artists: (item.artists || []).map((a) => a.name).join(', ') || item.show?.name || '',
+        album: item.album?.name || '',
+        duration: item.duration_ms ?? null,
+        image: (images.find((i) => i.width && i.width <= 320) || images[0] || {}).url || null,
+        imageLarge: (images[0] || {}).url || null,
+        uri: item.uri,
+      } : null,
+      at: Date.now(),
+    };
+  }
+
+  async function getPlayer() {
+    if (Date.now() - player.at < PLAYER_TTL && player.data) return player.data;
+    if (player.promise) return player.promise;
+    player.promise = api('GET', '/me/player?additional_types=track,episode')
+      .then((p) => {
+        player = { at: Date.now(), data: slimPlayer(p), promise: null };
+        return player.data;
+      })
+      .catch((error) => {
+        player.promise = null;
+        throw error;
+      });
+    return player.promise;
+  }
+
+  function status() {
+    return { configured, connected: Boolean(tokens?.refresh), user: tokens?.user || null };
+  }
+
+  // ----- sign-in: /spotify/login → Spotify → /spotify/callback -----
+
+  function login(req, res) {
+    if (!configured) return send(res, 409, { error: 'SPOTIFY_CLIENT_ID en SPOTIFY_CLIENT_SECRET ontbreken in .env' });
+    const state = crypto.randomBytes(18).toString('hex');
+    for (const [key, value] of pending) if (Date.now() - value.at > 600000) pending.delete(key);
+    pending.set(state, { at: Date.now(), redirect: redirectUri(req) });
+    const url = new URL(`${ACCOUNTS}/authorize`);
+    url.search = new URLSearchParams({ client_id: clientId, response_type: 'code', redirect_uri: redirectUri(req), scope: SCOPES, state }).toString();
+    return send(res, 302, '', { Location: url.toString() });
+  }
+
+  async function callback(req, res, params) {
+    const state = params.get('state');
+    const entry = state && pending.get(state);
+    pending.delete(state);
+    const page = (title, text) => send(res, 200, `<!DOCTYPE html><meta charset="utf-8"><meta name="viewport" content="width=device-width">
+<title>${title}</title><body style="font-family:system-ui,sans-serif;max-width:420px;margin:15vh auto;padding:0 20px;line-height:1.5">
+<h2>${title}</h2><p>${text}</p><p><a href="/">Terug naar het dashboard</a></p></body>`, { 'Content-Type': 'text/html; charset=utf-8' });
+    if (!entry) return page('Spotify niet gekoppeld', 'Deze aanmelding is verlopen of niet van hier. Probeer opnieuw vanuit Instellingen.');
+    if (params.get('error')) return page('Spotify niet gekoppeld', `Spotify meldt: ${String(params.get('error')).replace(/[<>&"]/g, '')}.`);
+    try {
+      const body = await tokenRequest({ grant_type: 'authorization_code', code: params.get('code') || '', redirect_uri: entry.redirect });
+      save({ access: body.access_token, refresh: body.refresh_token, expires: Date.now() + (body.expires_in || 3600) * 1000 });
+      const me = await api('GET', '/me').catch(() => null);
+      if (me) save({ ...tokens, user: { name: me.display_name || me.id, product: me.product || null } });
+      log(`Spotify gekoppeld${me ? ` (${me.display_name || me.id})` : ''}`);
+      announce('spotify', status());
+      return send(res, 302, '', { Location: '/?spotify=connected' });
+    } catch (error) {
+      log(`Spotify koppelen mislukt: ${error.message}`);
+      return page('Spotify niet gekoppeld', `Het koppelen lukte niet: ${String(error.message).replace(/[<>&"]/g, '')}. Kijk na of de Client ID, het Client secret en het redirect-adres kloppen.`);
+    }
+  }
+
+  // ----- /local/spotify/* (signed in; changes need the frontend's Authorization header and our origin) -----
+
+  const COMMANDS = {
+    play: () => ['PUT', '/me/player/play'],
+    pause: () => ['PUT', '/me/player/pause'],
+    next: () => ['POST', '/me/player/next'],
+    previous: () => ['POST', '/me/player/previous'],
+    volume: (b) => (Number.isFinite(b.percent) ? ['PUT', `/me/player/volume?volume_percent=${Math.max(0, Math.min(100, Math.round(b.percent)))}`] : null),
+    shuffle: (b) => ['PUT', `/me/player/shuffle?state=${b.state === true}`],
+    repeat: (b) => (['off', 'context', 'track'].includes(b.state) ? ['PUT', `/me/player/repeat?state=${b.state}`] : null),
+    seek: (b) => (Number.isFinite(b.ms) && b.ms >= 0 ? ['PUT', `/me/player/seek?position_ms=${Math.round(b.ms)}`] : null),
+    transfer: (b) => (typeof b.deviceId === 'string' && /^[\w-]{1,80}$/.test(b.deviceId) ? ['PUT', '/me/player', { device_ids: [b.deviceId], play: b.play === true }] : null),
+    playContext: (b) => (typeof b.uri === 'string' && /^spotify:(playlist|album|artist|show):[\w]{1,64}$/.test(b.uri)
+      ? ['PUT', `/me/player/play${typeof b.deviceId === 'string' && /^[\w-]{1,80}$/.test(b.deviceId) ? `?device_id=${b.deviceId}` : ''}`, { context_uri: b.uri }] : null),
+  };
+
+  async function handleLocal(req, res, pathname) {
+    try {
+      if (pathname === '/local/spotify/status' && req.method === 'GET') return send(res, 200, status());
+      if (req.method !== 'GET' && (!req.headers.authorization || !isSameOrigin(req))) return send(res, 403, { error: 'Forbidden' });
+      if (pathname === '/local/spotify/disconnect' && req.method === 'POST') {
+        save(null);
+        player = { at: 0, data: null, promise: null };
+        log('Spotify ontkoppeld');
+        announce('spotify', status());
+        return send(res, 200, status());
+      }
+      if (!configured || !tokens?.refresh) return send(res, 409, { error: 'Spotify is niet gekoppeld', ...status() });
+      if (pathname === '/local/spotify/player' && req.method === 'GET') return send(res, 200, await getPlayer());
+      if (pathname === '/local/spotify/devices' && req.method === 'GET') {
+        const data = await api('GET', '/me/player/devices');
+        return send(res, 200, (data?.devices || []).map((d) => ({ id: d.id, name: d.name, type: d.type, active: d.is_active, volume: d.volume_percent, restricted: d.is_restricted })));
+      }
+      if (pathname === '/local/spotify/playlists' && req.method === 'GET') {
+        const data = await api('GET', '/me/playlists?limit=50');
+        return send(res, 200, (data?.items || []).filter(Boolean).map((p) => ({
+          id: p.id, name: p.name, uri: p.uri, owner: p.owner?.display_name || '',
+          image: ((p.images || []).find((i) => i.width && i.width <= 320) || (p.images || [])[0] || {}).url || null,
+        })));
+      }
+      if (pathname === '/local/spotify/command' && req.method === 'POST') {
+        let body;
+        try {
+          body = JSON.parse((await readBody(req, 2048)) || '{}');
+        } catch {
+          return send(res, 400, { error: 'Ongeldige JSON' });
+        }
+        const make = COMMANDS[body?.action];
+        const call = make && make(body);
+        if (!call) return send(res, 400, { error: 'Onbekend commando' });
+        await api(call[0], call[1], call[2]);
+        player.at = 0; // the next poll asks Spotify again
+        return send(res, 200, { ok: true });
+      }
+      return send(res, 404, { error: 'Not found' });
+    } catch (error) {
+      // 404 from the player: no active device; 403: not allowed (e.g. no Premium, or a restricted device)
+      const status = error.status === 404 ? 409 : error.status === 401 ? 409 : error.status || 502;
+      return send(res, status, { error: error.message, reason: error.reason || null, noDevice: error.status === 404 });
+    }
+  }
+
+  return { login, callback, handleLocal, status };
+};
