@@ -11,6 +11,7 @@ import { fitBoard } from './fit.js';
 import { state } from './state.js';
 import { WIDGETS, widgetTypeName } from './widgets/index.js';
 import { alignColumns } from './align-columns.js';
+import { canChooseLayout, widgetLayout } from './widget-layout.js';
 
 // The board's widgets by id: the settings each was drawn with, its section and its cleanup. A highlight can lift one
 // (highlight.js).
@@ -192,6 +193,24 @@ export function redrawWidgets(ids) {
   }
 }
 
+// A title that opens another dashboard (chosen in the widget's settings, kept by the proxy): tap it, not while editing.
+function linkTitle(widget, titleNode) {
+  const link = canChooseLayout() ? widgetLayout(widget.id).link : '';
+  const target = link && state.dashboards?.[link];
+  if (!target || link === state.dashboardId) return;
+  titleNode.classList.add('is-link');
+  titleNode.tabIndex = 0;
+  titleNode.setAttribute('role', 'link');
+  titleNode.title = target.name;
+  const go = (event) => {
+    if (document.documentElement.classList.contains('editing')) return;
+    event.preventDefault();
+    document.dispatchEvent(new CustomEvent('show-dashboard', { detail: link }));
+  };
+  titleNode.addEventListener('click', go);
+  titleNode.addEventListener('keydown', (event) => { if (event.key === 'Enter' || event.key === ' ') go(event); });
+}
+
 // Also used for the highlight. Returns the widget's section and its cleanup, if it has one.
 export function renderWidget(widget, parent, before = null) {
   const section = el('section', 'widget');
@@ -208,6 +227,7 @@ export function renderWidget(widget, parent, before = null) {
     titleNode.hidden = widget.titleHidden === true || !title;
   };
   setTitle(definition?.title);
+  linkTitle(widget, titleNode);
 
   if (definition == null) {
     setTitle(widget.type);

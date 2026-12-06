@@ -20,6 +20,7 @@ import { state } from '../state.js';
 import { WIDGET_MODES, canChooseWidgetMode, saveWidgetMode, widgetMode } from '../widget-modes.js';
 import { LAYOUT_FITS, LAYOUT_RATIOS, canChooseLayout, saveWidgetLayout, widgetLayout } from '../widget-layout.js';
 import { zoneIcon, zoneOrder } from '../zones.js';
+import { dashboardIcon, sortDashboards } from '../dashboard-icons.js';
 import { ZONE_ICONS } from '../icons.js';
 import { t } from '../i18n.js';
 
@@ -455,6 +456,14 @@ export async function openWidgetSettings(dashboardId, widget, name, options = {}
     });
     row.append(el('span', 'ws-label', 'Title'), edit);
     group.append(row);
+    // Tapping the title opens another dashboard (widget-layout.js: only here, kept by the proxy)
+    if (canChooseLayout()) {
+      const boards = sortDashboards(Object.values(state.dashboards ?? {})).filter((board) => board.id !== state.dashboardId);
+      const names = { '': 'None' };
+      for (const board of boards) names[board.id] = `${dashboardIcon(board.id) ? `${dashboardIcon(board.id)} ` : ''}${board.name}`;
+      const current = draft.layout.link && names[draft.layout.link] ? draft.layout.link : '';
+      rowButton(group, 'Title opens', names[current], () => open(choicePage('Title opens', ['', ...boards.map((b) => b.id)], names, 'link')));
+    }
   };
 
   // What the widget shows: a row per pick (dragged into order where the widget keeps it), or for one pick a row that
