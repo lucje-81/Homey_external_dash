@@ -77,8 +77,8 @@ export const NL = {
     'Verkleint het dashboard tot alle kolommen passen, in plaats van opzij te scrollen.',
   'Kiosk mode': 'Kioskmodus',
   'Always show this dashboard': 'Altijd dit dashboard tonen',
-  'For a wall tablet: hides the dashboard menu and Settings. After two minutes without a touch it closes open controls and comes back to this dashboard. To change it later, press and hold the dashboard name and approve the code in the Homey app.':
-    'Voor een wandtablet: verbergt het dashboardmenu en Instellingen. Na twee minuten zonder aanraking sluit het open bedieningen en keert het terug naar dit dashboard. Later wijzigen: houd de naam van het dashboard ingedrukt.',
+  'For a wall tablet: hides the dashboard menu and Settings. After two minutes without a touch it closes open controls and comes back to this dashboard. To change it later, press and hold the dashboard name (or the lit symbol) and approve the code in the Homey app.':
+    'Voor een wandtablet: verbergt het dashboardmenu en Instellingen. Na twee minuten zonder aanraking sluit het open bedieningen en keert het terug naar dit dashboard. Later wijzigen: houd de naam van het dashboard (of het opgelichte symbool) ingedrukt.',
   'It also asks the browser to keep the screen on, which browsers only allow over https, and Safari only after a tap. On an iPad, setting Auto-Lock to Never (Settings → Display & Brightness) is the reliable way.':
     'Het vraagt de browser ook om het scherm aan te laten. Browsers staan dat alleen toe via https, en Safari pas na een tik. Op een iPad is Automatisch vergrendelen op Nooit zetten (Instellingen → Beeldscherm en helderheid) de betrouwbare manier.',
   'Opened over plain HTTP, the browser can\'t keep the screen on; use the https address.':

@@ -67,7 +67,7 @@ function populateDashboardIcons(dashboards) {
     });
     return button;
   });
-  if (canEditDashboards() || canUseCarApp()) {
+  if ((canEditDashboards() || canUseCarApp()) && !isKiosk()) {
     const more = el('button', 'dash-icon dash-more', '⋯');
     more.type = 'button';
     more.id = 'dashboard-more';
@@ -320,6 +320,7 @@ $('theme-select').addEventListener('change', (event) => {
 $('kiosk-toggle').addEventListener('change', (event) => {
   const home = $('kiosk-dashboard').value;
   setKiosk(event.target.checked, home);
+  populateDashboardMenu();
   if (!event.target.checked) return;
   showDashboard(home);
   $('setup').close();

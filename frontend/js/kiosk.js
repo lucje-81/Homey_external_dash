@@ -1,6 +1,7 @@
 // Kiosk mode for wall tablets: the browser always shows one dashboard, chosen once in Settings, without the dashboard
 // menu or the Settings button. It asks the browser to keep the screen on, stray touches don't select or zoom, and a
-// tablet left alone goes back to its dashboard. Pressing and holding the dashboard name asks to unlock Settings (approved in the Homey app).
+// tablet left alone goes back to its dashboard. Pressing and holding the dashboard name (or, with symbols at the top, the lit symbol) asks to unlock Settings
+// (approved in the Homey app).
 // Turned on per browser in Settings, or for one address with ?kiosk (and ?dashboard=… to pick the dashboard).
 
 import { $ } from './dom.js';
@@ -129,8 +130,15 @@ export function initKiosk({ onHold, onIdle }) {
   title.addEventListener('pointerdown', () => {
     if (kiosk) holdTimer = setTimeout(onHold, HOLD_FOR_SETTINGS);
   });
-  for (const type of ['pointerup', 'pointerleave', 'pointercancel']) {
-    title.addEventListener(type, () => clearTimeout(holdTimer));
+  // With the row of symbols at the top the name is not shown: holding the lit symbol (the dashboard shown) does the same
+  const symbols = $('dashboard-icons');
+  symbols.addEventListener('pointerdown', (event) => {
+    if (kiosk && event.target.closest('[aria-current="page"]')) holdTimer = setTimeout(onHold, HOLD_FOR_SETTINGS);
+  });
+  for (const el of [title, symbols]) {
+    for (const type of ['pointerup', 'pointerleave', 'pointercancel']) {
+      el.addEventListener(type, () => clearTimeout(holdTimer));
+    }
   }
 
   setInterval(() => {
