@@ -12,6 +12,10 @@ const ICONS = {
   shuffle: '<svg viewBox="0 0 24 24"><path d="M4 7h3.5c4 0 5 10 9 10H20M4 17h3.5c1.5 0 2.5-1.4 3.3-3.2M13.2 10.2C14 8.4 15 7 16.5 7H20M17.5 4.5 20 7l-2.5 2.5M17.5 14.5 20 17l-2.5 2.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>',
   repeat: '<svg viewBox="0 0 24 24"><path d="M5 11V9.5A2.5 2.5 0 0 1 7.5 7H19M16.5 4.5 19 7l-2.5 2.5M19 13v1.5a2.5 2.5 0 0 1-2.5 2.5H5M7.5 19.5 5 17l2.5-2.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>',
   speaker: '<svg viewBox="0 0 24 24"><rect x="6" y="3" width="12" height="18" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="12" cy="14" r="3.2" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="12" cy="7.2" r="1" fill="currentColor"/></svg>',
+  search: '<svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6" fill="none" stroke="currentColor" stroke-width="2"/><path d="M15 15l5 5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',
+  back: '<svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  add: '<svg viewBox="0 0 24 24"><path d="M12 6v12M6 12h12" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',
+  done: '<svg viewBox="0 0 24 24"><path d="M6 12.5l4 4 8-9" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
   volume: '<svg viewBox="0 0 24 24"><path d="M4 9.5h3l4-3.5v12l-4-3.5H4zM15 9a4.5 4.5 0 0 1 0 6M17.5 6.5a8 8 0 0 1 0 11" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>',
 };
 const TYPE_ICON = { Computer: '💻', Smartphone: '📱', Speaker: '🔈', TV: '📺', AVR: '🎛️', STB: '📺', AudioDongle: '🔌', GameConsole: '🎮', CastVideo: '📺', CastAudio: '🔈', Automobile: '🚗', Tablet: '📱' };
@@ -41,6 +45,19 @@ export function mountSpotify({ body, setTitle, t = (s) => s }) {
   const root = document.createElement('div');
   root.className = 'sp';
   body.append(root);
+  // two parts: what plays (drawn again on every poll) and the pane with the tabs (drawn only when it changes, so the
+  // search field keeps its text and focus, and a list keeps its scroll position)
+  const now = document.createElement('div');
+  now.className = 'sp-now';
+  const pane = document.createElement('div');
+  pane.className = 'sp-pane';
+  let tab = 'playlists';
+  let stack = []; // opened playlists, albums and artists: { uri, name, image, sub, data }
+  let query = '';
+  let results = null;
+  let searching = 0;
+  let queueData = null;
+  let added = new Set();
   let status = null;
   let player = null;
   let playlists = null;
@@ -62,6 +79,9 @@ export function mountSpotify({ body, setTitle, t = (s) => s }) {
     if (!status) {
       root.innerHTML = `<div class="sp-note">${esc(t('Loading…'))}</div>`;
       return;
+    }
+    if (!status.configured || !status.connected) {
+      root.replaceChildren();
     }
     if (!status.configured) {
       root.innerHTML = `<div class="sp-note">${esc(t('Spotify is not set up: put SPOTIFY_CLIENT_ID and SPOTIFY_CLIENT_SECRET in the .env of the container and start it again (see the README).'))}</div>`;
@@ -108,13 +128,141 @@ export function mountSpotify({ body, setTitle, t = (s) => s }) {
       html += `<div class="sp-volume">${ICONS.volume}<input type="range" min="0" max="100" value="${device.volume}" data-sp-volume aria-label="${esc(t('Volume'))}"><span>${device.volume}</span></div>`;
     }
     if (error) html += `<div class="sp-error">${esc(error)}</div>`;
-    if (playlists?.length) {
-      html += `<div class="sp-label">${esc(t('Your playlists'))}</div><div class="sp-lists">`
-        + playlists.map((p) => `<button class="sp-list${player?.context?.uri === p.uri ? ' is-playing' : ''}" data-sp="playlist" data-uri="${esc(p.uri)}" title="${esc(p.name)}">`
-          + `<span class="sp-cover">${p.image ? `<img src="${esc(p.image)}" alt="" loading="lazy">` : ''}</span><span class="sp-list-name">${esc(p.name)}</span></button>`).join('')
-        + '</div>';
+    now.innerHTML = html;
+    if (now.parentNode !== root || pane.parentNode !== root) {
+      root.replaceChildren(now, pane);
+      drawPane();
     }
-    root.innerHTML = html;
+    markPlaying();
+  }
+
+  // ----- the pane: Playlists · Search · Queue, always the same height -----
+
+  const coverHtml = (image, round) => `<span class="sp-cover${round ? ' is-round' : ''}">${image ? `<img src="${esc(image)}" alt="" loading="lazy">` : ''}</span>`;
+  const tileHtml = (x, round) => `<button class="sp-list" data-sp="open" data-uri="${esc(x.uri)}" title="${esc(x.name)}">${coverHtml(x.image, round)}`
+    + `<span class="sp-list-name">${esc(x.name)}</span>${x.sub ? `<span class="sp-list-sub">${esc(x.sub)}</span>` : ''}</button>`;
+  // a song row: tap to play (in its playlist or album when there is one), + to put it in the queue
+  const rowHtml = (x, i, context) => `<div class="sp-row" data-item="${esc(x.uri)}">`
+    + `<button class="sp-row-main" data-sp="item" data-uri="${esc(x.uri)}"${context ? ` data-context="${esc(context)}"` : x.album ? ` data-context="${esc(x.album)}"` : ''}>`
+    + (x.image ? `<img class="sp-thumb" src="${esc(x.image)}" alt="" loading="lazy">` : `<span class="sp-num">${i + 1}</span>`)
+    + `<span class="sp-row-txt"><span class="sp-row-name">${esc(x.name)}</span><span class="sp-row-sub">${esc(x.artists)}</span></span>`
+    + `<span class="sp-row-time">${mmss(x.duration)}</span></button>`
+    + `<button class="sp-add${added.has(x.uri) ? ' is-done' : ''}" data-sp="queue" data-uri="${esc(x.uri)}" aria-label="${esc(t('Add to queue'))}" title="${esc(t('Add to queue'))}">${added.has(x.uri) ? ICONS.done : ICONS.add}</button></div>`;
+  const note = (text) => `<div class="sp-note sp-pane-note">${esc(text)}</div>`;
+
+  function openHtml(entry) {
+    const d = entry.data;
+    const round = entry.uri.startsWith('spotify:artist:');
+    let html = `<div class="sp-head"><button class="sp-ctl sp-back" data-sp="back" aria-label="${esc(t('Back'))}">${ICONS.back}</button>`
+      + coverHtml(entry.image, round)
+      + `<span class="sp-head-txt"><span class="sp-row-name">${esc(entry.name)}</span><span class="sp-row-sub">${esc(d?.sub || entry.sub || '')}</span></span>`
+      + `<button class="sp-btn sp-primary sp-playall" data-sp="playall" data-uri="${esc(entry.uri)}">${ICONS.play}<span>${esc(t('Play all'))}</span></button></div>`;
+    html += '<div class="sp-scroll">';
+    if (!d) html += note(t('Loading…'));
+    else if (d.error) html += note(d.error);
+    else if (d.restricted) html += note(t('Spotify only shows the songs of your own playlists. You can play this one as a whole.'));
+    else if (d.albums) html += d.albums.length ? `<div class="sp-tiles">${d.albums.map((a) => tileHtml(a)).join('')}</div>` : note(t('Nothing found'));
+    else html += d.items.length ? d.items.map((x, i) => rowHtml(x, i, entry.uri.startsWith('spotify:artist:') ? null : entry.uri)).join('') : note(t('Nothing found'));
+    return `${html}</div>`;
+  }
+
+  function resultsHtml() {
+    if (query.trim().length < 2) return note(t('Search for a song, artist, album or playlist.'));
+    if (!results) return note(t('Loading…'));
+    if (results.error) return note(results.error);
+    const { tracks, artists, albums, playlists: lists } = results;
+    if (!tracks.length && !artists.length && !albums.length && !lists.length) return note(t('Nothing found'));
+    let html = '';
+    if (tracks.length) html += `<div class="sp-label">${esc(t('Songs'))}</div>${tracks.map((x, i) => rowHtml(x, i)).join('')}`;
+    if (artists.length) html += `<div class="sp-label">${esc(t('Artists'))}</div><div class="sp-strip">${artists.map((a) => tileHtml(a, true)).join('')}</div>`;
+    if (albums.length) html += `<div class="sp-label">${esc(t('Albums'))}</div><div class="sp-strip">${albums.map((a) => tileHtml(a)).join('')}</div>`;
+    if (lists.length) html += `<div class="sp-label">${esc(t('Playlists'))}</div><div class="sp-strip">${lists.map((a) => tileHtml(a)).join('')}</div>`;
+    return html;
+  }
+
+  function drawPane() {
+    const tabs = [['playlists', t('Playlists')], ['search', t('Search')], ['queue', t('Queue')]];
+    let html = `<div class="sp-tabs">${tabs.map(([id, label]) => `<button class="sp-tab${tab === id ? ' is-on' : ''}" data-sp="tab" data-tab="${id}">${id === 'search' ? ICONS.search : ''}${esc(label)}</button>`).join('')}</div>`;
+    html += '<div class="sp-body">';
+    const top = stack[stack.length - 1];
+    if (top) html += openHtml(top);
+    else if (tab === 'playlists') {
+      html += '<div class="sp-scroll">' + (playlists == null ? note(t('Loading…')) : playlists.length
+        ? `<div class="sp-tiles">${playlists.map((p) => tileHtml(p)).join('')}</div>` : note(t('No playlists found'))) + '</div>';
+    } else if (tab === 'search') {
+      html += `<label class="sp-search">${ICONS.search}<input type="search" data-sp-query placeholder="${esc(t('Search Spotify'))}" value="${esc(query)}" enterkeyhint="search" autocomplete="off"></label>`
+        + `<div class="sp-scroll" data-sp-results>${resultsHtml()}</div>`;
+    } else {
+      html += '<div class="sp-scroll">' + (queueData == null ? note(t('Loading…')) : queueData.error ? note(queueData.error)
+        : (queueData.current ? `<div class="sp-label">${esc(t('Now playing'))}</div>${rowHtml(queueData.current, 0)}` : '')
+          + `<div class="sp-label">${esc(t('Up next'))}</div>`
+          + (queueData.items.length ? queueData.items.map((x, i) => rowHtml(x, i)).join('') : note(t('The queue is empty')))) + '</div>';
+    }
+    pane.innerHTML = `${html}</div>`;
+    markPlaying();
+  }
+
+  // the song and the list that play are lit, without drawing the pane again
+  function markPlaying() {
+    const item = player?.item?.uri;
+    const context = player?.context?.uri;
+    pane.querySelectorAll('[data-item]').forEach((r) => r.classList.toggle('is-playing', r.dataset.item === item));
+    pane.querySelectorAll('.sp-list[data-uri]').forEach((b) => b.classList.toggle('is-playing', b.dataset.uri === context));
+  }
+
+  async function openList(uri, name, image, sub) {
+    const entry = { uri, name, image, sub, data: null };
+    stack.push(entry);
+    drawPane();
+    pane.querySelector('.sp-scroll')?.scrollTo(0, 0);
+    try {
+      entry.data = await call('GET', `/local/spotify/contents?uri=${encodeURIComponent(uri)}`);
+    } catch (e) {
+      entry.data = { error: e.message };
+    }
+    if (stack.includes(entry)) drawPane();
+  }
+
+  let searchTimer = null;
+  function runSearch() {
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(async () => {
+      const q = query.trim();
+      const mine = ++searching;
+      results = q.length < 2 ? null : results && results.q === q ? results : null;
+      paintResults();
+      if (q.length < 2) return;
+      try {
+        const data = await call('GET', `/local/spotify/search?q=${encodeURIComponent(q)}`);
+        if (mine === searching) results = { ...data, q };
+      } catch (e) {
+        if (mine === searching) results = { error: e.message, q };
+      }
+      if (mine === searching) paintResults();
+    }, 350);
+  }
+  // only the results change while typing: the field keeps its focus
+  function paintResults() {
+    const box = pane.querySelector('[data-sp-results]');
+    if (!box) return;
+    box.innerHTML = resultsHtml();
+    box.scrollTop = 0;
+    markPlaying();
+  }
+
+  async function loadQueue() {
+    try {
+      queueData = await call('GET', '/local/spotify/queue');
+    } catch (e) {
+      queueData = { error: e.data?.noDevice ? t('Nothing playing') : e.message };
+    }
+    if (tab === 'queue' && !stack.length) {
+      const box = pane.querySelector('.sp-scroll');
+      const top = box ? box.scrollTop : 0;
+      drawPane();
+      const again = pane.querySelector('.sp-scroll');
+      if (again) again.scrollTop = top;
+    }
   }
 
   // the time runs on between two polls
@@ -135,8 +283,13 @@ export function mountSpotify({ body, setTitle, t = (s) => s }) {
     try {
       if (!status?.connected) status = await call('GET', '/local/spotify/status');
       if (status.connected) {
+        const before = player?.item?.uri;
         player = await call('GET', '/local/spotify/player');
-        if (playlists == null) playlists = await call('GET', '/local/spotify/playlists').catch(() => []);
+        if (tab === 'queue' && player?.item?.uri !== before) loadQueue();
+        if (playlists == null) {
+          playlists = await call('GET', '/local/spotify/playlists').catch(() => []);
+          if (pane.parentNode) drawPane();
+        }
         error = '';
       }
     } catch (e) {
@@ -186,7 +339,41 @@ export function mountSpotify({ body, setTitle, t = (s) => s }) {
       showDevices = false;
       return command({ action: 'transfer', deviceId: button.dataset.id, play: true });
     }
-    if (action === 'playlist') return command({ action: 'playContext', uri: button.dataset.uri });
+    if (action === 'tab') {
+      tab = button.dataset.tab;
+      stack = [];
+      drawPane();
+      if (tab === 'queue') loadQueue();
+      if (tab === 'search') pane.querySelector('[data-sp-query]')?.focus({ preventScroll: true });
+      return;
+    }
+    if (action === 'open') {
+      const tile = button;
+      return openList(tile.dataset.uri, tile.querySelector('.sp-list-name')?.textContent || '', tile.querySelector('img')?.getAttribute('src') || null,
+        tile.querySelector('.sp-list-sub')?.textContent || '');
+    }
+    if (action === 'back') {
+      stack.pop();
+      drawPane();
+      return;
+    }
+    if (action === 'playall') return command({ action: 'playContext', uri: button.dataset.uri });
+    if (action === 'item') {
+      const context = button.dataset.context;
+      const next = context ? command({ action: 'playContext', uri: context, offset: button.dataset.uri }) : command({ action: 'playItem', uri: button.dataset.uri });
+      if (tab === 'queue') next.then(() => setTimeout(loadQueue, 600));
+      return next;
+    }
+    if (action === 'queue') {
+      const uri = button.dataset.uri;
+      return command({ action: 'queue', uri }).then(() => {
+        if (error) return;
+        added.add(uri);
+        button.classList.add('is-done');
+        button.innerHTML = ICONS.done;
+        if (tab === 'queue') setTimeout(loadQueue, 400);
+      });
+    }
     if (action === 'shuffle') return command({ action: 'shuffle', state: !player?.shuffle });
     if (action === 'repeat') {
       const next = { off: 'context', context: 'track', track: 'off' }[player?.repeat || 'off'];
@@ -204,6 +391,11 @@ export function mountSpotify({ body, setTitle, t = (s) => s }) {
     return command({ action });
   });
   root.addEventListener('input', (event) => {
+    if (event.target.matches('[data-sp-query]')) {
+      query = event.target.value;
+      runSearch();
+      return;
+    }
     if (!event.target.matches('[data-sp-volume]')) return;
     sliding = true;
     event.target.nextElementSibling.textContent = event.target.value;
