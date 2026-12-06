@@ -550,6 +550,53 @@ dialog.timeline-dialog::backdrop { background: rgb(0 0 0 / 0.5); }
 .sp-list.is-playing .sp-cover { box-shadow: 0 0 0 2px #1db954; }
 .sp-list-name { font-size: 12px; font-weight: 600; line-height: 1.25; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
 .sp-list.is-playing .sp-list-name { color: #1db954; }
+/* The pane under the controls: Playlists · Search · Queue. Always the same height, so the widget does not grow or shrink;
+   its lists scroll inside it (no scrollbar shown, a soft fade at the bottom). */
+.sp-pane { margin-top: 12px; container-type: inline-size; }
+.sp-tabs { display: flex; gap: 6px; }
+.sp-tab { flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 5px; height: 34px; padding: 0 10px; border: 0; border-radius: 17px;
+  background: color-mix(in srgb, var(--tile) 85%, transparent); color: var(--text-secondary); font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
+.sp-tab svg { width: 15px; height: 15px; }
+.sp-tab.is-on { background: #1db954; color: #fff; }
+.sp-body { height: var(--sp-pane-height, 300px); display: flex; flex-direction: column; margin-top: 10px; min-height: 0; }
+.sp-scroll { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; padding-bottom: 18px;
+  -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 26px), transparent); mask-image: linear-gradient(to bottom, #000 calc(100% - 26px), transparent); }
+.sp-scroll::-webkit-scrollbar { display: none; }
+.sp-scroll > .sp-label:first-child { margin-top: 2px; }
+.sp-pane-note { padding: 22px 8px; text-align: center; }
+.sp-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 12px 10px; }
+.sp-tiles .sp-list { width: auto; }
+.sp-tiles .sp-cover { width: 100%; height: auto; aspect-ratio: 1; }
+.sp-strip { display: flex; gap: 10px; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; }
+.sp-strip::-webkit-scrollbar { display: none; }
+.sp-cover.is-round { border-radius: 50%; }
+.sp-list-sub { font-size: 11px; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: -3px; }
+.sp-row { display: flex; align-items: center; gap: 2px; border-radius: 10px; }
+.sp-row-main { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; padding: 5px 6px; border: 0; border-radius: 10px; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.sp-row-main:hover { background: color-mix(in srgb, var(--tile-filled) 70%, transparent); }
+.sp-thumb { flex: none; width: 40px; height: 40px; border-radius: 6px; object-fit: cover; background: var(--tile); }
+.sp-num { flex: none; width: 40px; text-align: center; font-size: 13px; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+.sp-row-txt, .sp-head-txt { flex: 1; min-width: 0; display: grid; gap: 1px; }
+.sp-row-name { font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sp-row-sub { font-size: 12px; color: var(--text-secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sp-row-time { flex: none; font-size: 12px; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+.sp-row.is-playing .sp-row-name, .sp-row.is-playing .sp-num { color: #1db954; }
+.sp-add { flex: none; width: 34px; height: 34px; display: grid; place-items: center; border: 0; border-radius: 50%; background: none; color: var(--text-secondary); cursor: pointer; }
+.sp-add svg { width: 20px; height: 20px; }
+.sp-add:hover { background: color-mix(in srgb, var(--tile-filled) 70%, transparent); }
+.sp-add.is-done { color: #1db954; }
+.sp-head { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+.sp-head .sp-cover { flex: none; width: 48px; height: 48px; }
+.sp-back { flex: none; width: 34px; height: 34px; }
+.sp-back svg { width: 22px; height: 22px; }
+.sp-playall { flex: none; height: 36px; gap: 6px; padding: 0 14px 0 10px; font-size: 13px; }
+.sp-playall svg { width: 18px; height: 18px; }
+@container (max-width: 330px) { .sp-playall span { display: none; } .sp-playall { padding: 0 9px; } }
+.sp-search { display: flex; align-items: center; gap: 8px; flex: none; height: 40px; margin-bottom: 8px; padding: 0 14px; border-radius: 20px;
+  background: color-mix(in srgb, var(--tile) 85%, transparent); color: var(--text-secondary); }
+.sp-search svg { flex: none; width: 18px; height: 18px; }
+.sp-search input { flex: 1; min-width: 0; border: 0; outline: none; background: none; color: var(--text-primary); font: inherit; font-size: 15px; }
+.sp-search input::-webkit-search-cancel-button { cursor: pointer; }
 /* As a page of its own (/spotify/widget) */
 .sp-page { margin: 0; min-height: 100vh; display: grid; place-items: start center; padding: 16px; background: var(--bg); color: var(--text-primary);
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }

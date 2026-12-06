@@ -110,8 +110,10 @@ curl -H "Authorization: Bearer <sleutel>" <HOMEY_URL>/api/manager/system/
   Niet in bewerkmodus; uit te zetten bij *Instellingen* → *Kolommen eindigen samen* (per browser).
   Een kolom die haar eigen hoogte moet houden: in bewerkmodus ⇕ onder de kolom uitzetten (per dashboard bewaard).
 - **Spotify:** rechtstreeks vanuit deze server (niet via Homey): wat speelt met de albumhoes, afspeelknoppen, shuffle en
-  herhalen, volume, het Spotify Connect-toestel waarop het speelt (tik om te wisselen) en je playlists om met één tik te
-  starten. Werkt in het webdashboard (de Homey-app toont de pagina niet, want die vraagt de aanmelding van dit dashboard).
+  herhalen, volume, het Spotify Connect-toestel waarop het speelt (tik om te wisselen), en daaronder drie tabbladen met
+  een vaste hoogte: *Playlists* (tik een playlist voor haar nummers; een nummer tikken speelt vanaf daar), *Zoeken*
+  (nummers, artiesten, albums en playlists) en *Wachtrij* (wat nu speelt en wat volgt; met + zet je een nummer erbij).
+  Spotify toont alleen de nummers van je eigen playlists; die van anderen speel je in hun geheel af. Werkt in het webdashboard (de Homey-app toont de pagina niet, want die vraagt de aanmelding van dit dashboard).
   1. Maak op developer.spotify.com (met je Premium-account) een app aan: *Web API* aangevinkt, als *Redirect URI*
      `https://<adres van je dashboard>/spotify/callback`.
   2. Zet de *Client ID* en het *Client secret* in `.env` als `SPOTIFY_CLIENT_ID=` en `SPOTIFY_CLIENT_SECRET=`, en start

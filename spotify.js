@@ -18,6 +18,8 @@ const SCOPES = [
 const API = process.env.SPOTIFY_TEST_API || 'https://api.spotify.com/v1';
 const ACCOUNTS = process.env.SPOTIFY_TEST_ACCOUNTS || 'https://accounts.spotify.com';
 const PLAYER_TTL = 1500; // several browsers polling share one request
+const CONTEXT_URI = /^spotify:(playlist|album|artist|show):\w{1,64}$/;
+const ITEM_URI = /^spotify:(track|episode):\w{1,64}$/;
 
 module.exports = function spotify({ readJson, writeJson, send, readBody, log, requestOrigin, isSameOrigin, announce }) {
   const clientId = (process.env.SPOTIFY_CLIENT_ID || '').trim();
@@ -119,6 +121,55 @@ module.exports = function spotify({ readJson, writeJson, send, readBody, log, re
     return player.promise;
   }
 
+  const imageOf = (images, size = 320) => ((images || []).find((i) => i.width && i.width <= size) || (images || [])[0] || {}).url || null;
+  // a song, cut to what a list row shows
+  const slimTrack = (t, image) => (t && t.uri ? {
+    name: t.name, uri: t.uri, artists: (t.artists || []).map((a) => a.name).join(', ') || t.show?.name || '',
+    duration: t.duration_ms ?? null, image: imageOf(t.album?.images || t.images, 120) || image || null, album: t.album?.uri || null,
+  } : null);
+
+  // Search: songs, artists, albums and playlists (Spotify gives at most 10 of each now)
+  async function search(q) {
+    const data = await api('GET', `/search?${new URLSearchParams({ q, type: 'track,artist,album,playlist', limit: '8' })}`);
+    return {
+      tracks: (data?.tracks?.items || []).map((t) => slimTrack(t)).filter(Boolean),
+      artists: (data?.artists?.items || []).filter(Boolean).map((a) => ({ name: a.name, uri: a.uri, image: imageOf(a.images, 160) })),
+      albums: (data?.albums?.items || []).filter(Boolean).map((a) => ({ name: a.name, uri: a.uri, image: imageOf(a.images, 160), sub: (a.artists || []).map((x) => x.name).join(', ') })),
+      playlists: (data?.playlists?.items || []).filter(Boolean).map((p) => ({ name: p.name, uri: p.uri, image: imageOf(p.images, 160), sub: p.owner?.display_name || '' })),
+    };
+  }
+
+  // What is in a playlist or album (its songs), or an artist (its albums). Spotify only gives the songs of your own
+  // playlists (and those you work on with others); for another's playlist: restricted, and it can only be played whole.
+  async function contents(uri) {
+    const [, kind, id] = uri.split(':');
+    if (kind === 'playlist') {
+      const data = await api('GET', `/playlists/${id}/items?limit=100&additional_types=track,episode`).catch((error) => {
+        if (error.status === 403 || error.status === 404) return null;
+        throw error;
+      });
+      const rows = data?.items;
+      if (!Array.isArray(rows)) return { kind, restricted: true, items: [] };
+      return { kind, items: rows.map((r) => slimTrack(r?.item || r?.track)).filter(Boolean), total: data.total ?? rows.length };
+    }
+    if (kind === 'album') {
+      const album = await api('GET', `/albums/${id}`);
+      const image = imageOf(album?.images, 120);
+      const rows = album?.tracks?.items || (await api('GET', `/albums/${id}/tracks?limit=50`))?.items || [];
+      return { kind, items: rows.map((t) => slimTrack(t, image)).filter(Boolean), sub: (album?.artists || []).map((a) => a.name).join(', ') };
+    }
+    if (kind === 'artist') {
+      const data = await api('GET', `/artists/${id}/albums?include_groups=album,single,compilation&limit=40`);
+      return { kind, albums: (data?.items || []).filter(Boolean).map((a) => ({ name: a.name, uri: a.uri, image: imageOf(a.images, 160), sub: (a.release_date || '').slice(0, 4) })) };
+    }
+    return { kind, items: [] };
+  }
+
+  async function queue() {
+    const data = await api('GET', '/me/player/queue');
+    return { current: slimTrack(data?.currently_playing), items: (data?.queue || []).slice(0, 30).map((t) => slimTrack(t)).filter(Boolean) };
+  }
+
   function status() {
     return { configured, connected: Boolean(tokens?.refresh), user: tokens?.user || null };
   }
@@ -170,8 +221,13 @@ module.exports = function spotify({ readJson, writeJson, send, readBody, log, re
     repeat: (b) => (['off', 'context', 'track'].includes(b.state) ? ['PUT', `/me/player/repeat?state=${b.state}`] : null),
     seek: (b) => (Number.isFinite(b.ms) && b.ms >= 0 ? ['PUT', `/me/player/seek?position_ms=${Math.round(b.ms)}`] : null),
     transfer: (b) => (typeof b.deviceId === 'string' && /^[\w-]{1,80}$/.test(b.deviceId) ? ['PUT', '/me/player', { device_ids: [b.deviceId], play: b.play === true }] : null),
-    playContext: (b) => (typeof b.uri === 'string' && /^spotify:(playlist|album|artist|show):[\w]{1,64}$/.test(b.uri)
-      ? ['PUT', `/me/player/play${typeof b.deviceId === 'string' && /^[\w-]{1,80}$/.test(b.deviceId) ? `?device_id=${b.deviceId}` : ''}`, { context_uri: b.uri }] : null),
+    // a playlist, album or artist; from one of its songs (offset) when given
+    playContext: (b) => (typeof b.uri === 'string' && CONTEXT_URI.test(b.uri) && (b.offset == null || (typeof b.offset === 'string' && ITEM_URI.test(b.offset)))
+      ? ['PUT', `/me/player/play${typeof b.deviceId === 'string' && /^[\w-]{1,80}$/.test(b.deviceId) ? `?device_id=${b.deviceId}` : ''}`,
+        { context_uri: b.uri, ...(b.offset ? { offset: { uri: b.offset } } : {}) }] : null),
+    // one song on its own
+    playItem: (b) => (typeof b.uri === 'string' && ITEM_URI.test(b.uri) ? ['PUT', '/me/player/play', { uris: [b.uri] }] : null),
+    queue: (b) => (typeof b.uri === 'string' && ITEM_URI.test(b.uri) ? ['POST', `/me/player/queue?uri=${encodeURIComponent(b.uri)}`] : null),
   };
 
   async function handleLocal(req, res, pathname) {
@@ -198,6 +254,17 @@ module.exports = function spotify({ readJson, writeJson, send, readBody, log, re
           image: ((p.images || []).find((i) => i.width && i.width <= 320) || (p.images || [])[0] || {}).url || null,
         })));
       }
+      const query = new URL(req.url, 'http://local').searchParams;
+      if (pathname === '/local/spotify/search' && req.method === 'GET') {
+        const q = (query.get('q') || '').trim().slice(0, 100);
+        return send(res, 200, q.length < 2 ? { tracks: [], artists: [], albums: [], playlists: [] } : await search(q));
+      }
+      if (pathname === '/local/spotify/contents' && req.method === 'GET') {
+        const uri = query.get('uri') || '';
+        if (!CONTEXT_URI.test(uri)) return send(res, 400, { error: 'Ongeldig adres' });
+        return send(res, 200, await contents(uri));
+      }
+      if (pathname === '/local/spotify/queue' && req.method === 'GET') return send(res, 200, await queue());
       if (pathname === '/local/spotify/command' && req.method === 'POST') {
         let body;
         try {
