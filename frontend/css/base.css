@@ -234,6 +234,9 @@ dialog::backdrop { background: rgb(0 0 0 / 0.5); }
 }
 .column-edit-add { flex: 1; }
 .column-edit-remove { flex: none; width: 52px; padding: 0; }
+.column-edit .column-edit-align { flex: none; width: 52px; padding: 0; font-size: 24px; font-weight: 700; line-height: 1; }
+.column-edit .column-edit-align[aria-pressed="true"] { color: var(--shortcut); border-color: var(--shortcut); }
+.column-edit .column-edit-align[aria-pressed="false"] { opacity: .55; }
 .column-edit button svg, .column-add svg { flex: none; width: 22px; height: 22px; }
 .column-edit-remove:hover { color: #e0494a; border-color: #e0494a; }
 .column-edit-add:hover, .editing .column-add:hover { color: var(--text-primary); border-color: var(--text-primary); }

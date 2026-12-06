@@ -13,7 +13,7 @@ import { initFit, isFit, setFit } from './fit.js';
 import { getTheme, initTheme, setTheme } from './theme.js';
 import { dashboardIcon, getNav, initNav, loadDashboardIcons, saveDashboardOrder, setNav, sortDashboards, watchDashboardIcons } from './dashboard-icons.js';
 import { enableIconDrag } from './nav-drag.js';
-import { isAlignColumns, setAlignColumns } from './align-columns.js';
+import { isAlignColumns, loadColumnsFree, setAlignColumns, watchColumnsFree } from './align-columns.js';
 import { $, darkQuery, el } from './dom.js';
 import { DASHBOARD_ICON } from './icons.js';
 import { createClient } from './homey-api.js';
@@ -174,6 +174,7 @@ function watchHomey() {
   watchWidgetModes(redrawWidgets);
   watchWidgetLayout(redrawWidgets);
   watchDashboardIcons(populateDashboardMenu);
+  watchColumnsFree(() => { if (document.documentElement.classList.contains('editing')) renderDashboard(); });
   watchCarDashboards(populateDashboardMenu);
   // Favorites live on the user, so re-render when they change in the mobile app.
   state.realtime.on('homey:manager:users', 'user.update', async (user) => {
@@ -445,7 +446,7 @@ async function boot() {
       checkForUpdate('reconnected');
       registerScreen();
       fetchHighlight();
-      Promise.all([loadWidgetModes(), loadWidgetLayout(), loadDashboardIcons()]).then(refreshAll).catch((error) => {
+      Promise.all([loadWidgetModes(), loadWidgetLayout(), loadDashboardIcons(), loadColumnsFree()]).then(refreshAll).catch((error) => {
         if (isRevokedKey(error)) pairAgain();
         else console.error(error);
       });
@@ -471,6 +472,7 @@ async function boot() {
       loadWidgetModes(),
       loadWidgetLayout(),
       loadDashboardIcons(),
+      loadColumnsFree(),
       loadCarDashboards(),
     ]);
     state.system = system;

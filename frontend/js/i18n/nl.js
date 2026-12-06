@@ -63,6 +63,8 @@ export const NL = {
   'Always light': 'Altijd licht',
   'Dashboards at the top': 'Dashboards bovenaan',
   'Columns end together': 'Kolommen eindigen samen',
+  'Ends together with the other columns: tap to keep its own height': 'Eindigt samen met de andere kolommen: tik om haar eigen hoogte te houden',
+  'Keeps its own height: tap to end together with the other columns': 'Houdt haar eigen hoogte: tik om samen met de andere kolommen te eindigen',
   'Columns that are nearly as long as the longest end at the same height: a widget in each grows a little. A column that is clearly shorter stays as it is.':
     'Kolommen die bijna even lang zijn als de langste eindigen op dezelfde hoogte: een widget in elk wordt iets hoger. Een kolom die duidelijk korter is, blijft zoals ze is.',
   'Name with a menu': 'Naam met menu',

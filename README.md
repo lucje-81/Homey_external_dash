@@ -107,6 +107,7 @@ curl -H "Authorization: Bearer <sleutel>" <HOMEY_URL>/api/manager/system/
   app-widget van elke kolom wordt zoveel hoger (zijn eigen achtergrond loopt door). Welke kolommen: van de langste naar
   beneden, tot een duidelijke sprong (meer dan 8% van de langste); een kolom die duidelijk korter is, blijft zoals ze is.
   Niet in bewerkmodus; uit te zetten bij *Instellingen* → *Kolommen eindigen samen* (per browser).
+  Een kolom die haar eigen hoogte moet houden: in bewerkmodus ⇕ onder de kolom uitzetten (per dashboard bewaard).
 - **Licht of donker:** *Instellingen* → *Thema*: *Automatisch* volgt het toestel (de licht/donker-instelling van je
   computer, tablet of gsm), of kies *Altijd licht* of *Altijd donker* voor deze browser. App-widgets volgen mee. Voor
   één adres kan het ook met `?theme=dark` of `?theme=light`.
