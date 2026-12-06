@@ -443,6 +443,12 @@ const spotify = require('./spotify.js')({
   announce: (event, payload) => realtimeNamespace.to(LOCAL_URI).emit(LOCAL_URI, event, payload),
 });
 
+// Web radio (radio.js): stations from radio-browser.info, favourites, and players on Homey and the network
+const radio = require('./radio.js')({
+  homeyGet, homeyRequest, homeyUrl: config.homeyUrl, readJson, writeJson, send, readBody, log, isSameOrigin,
+  announce: (event, payload) => realtimeNamespace.to(LOCAL_URI).emit(LOCAL_URI, event, payload),
+});
+
 let frameUrls = { at: 0, urls: new Set() };
 
 async function frameAllowed(href) {
@@ -985,6 +991,14 @@ async function handle(req, res) {
     if (pathname === '/spotify/login') return spotify.login(req, res);
     if (pathname === '/spotify/widget') return serveStatic(req, res, path.join(publicRoot, 'spotify.html'));
     return spotify.callback(req, res, new URL(req.url, 'http://local').searchParams);
+  }
+  if (pathname === '/radio/widget') {
+    if (!isAuthenticated(req)) return send(res, 302, '', { Location: '/login' });
+    return serveStatic(req, res, path.join(publicRoot, 'radio.html'));
+  }
+  if (pathname.startsWith('/local/radio/')) {
+    if (!isAuthenticated(req)) return send(res, 401, { error: 'Niet aangemeld' });
+    return radio.handleLocal(req, res, pathname);
   }
   if (pathname.startsWith('/local/spotify/')) {
     if (!isAuthenticated(req)) return send(res, 401, { error: 'Niet aangemeld' });

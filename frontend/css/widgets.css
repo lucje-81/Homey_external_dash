@@ -503,7 +503,7 @@ dialog.timeline-dialog::backdrop { background: rgb(0 0 0 / 0.5); }
 .sp-note { font-size: 14px; line-height: 1.45; color: var(--text-secondary); }
 .sp-connect { display: grid; gap: 12px; justify-items: start; }
 .sp-btn { display: inline-flex; align-items: center; justify-content: center; height: 42px; padding: 0 20px; border-radius: 21px; border: 0; font: inherit; font-weight: 700; text-decoration: none; cursor: pointer; }
-.sp-primary { background: #1db954; color: #fff; }
+.sp-primary { background: var(--sp-accent, #1db954); color: #fff; }
 .sp-top { display: flex; gap: 14px; align-items: center; min-width: 0; }
 .sp-art { flex: none; width: 42%; max-width: 170px; aspect-ratio: 1; border-radius: 12px; overflow: hidden; box-shadow: 0 10px 28px -10px rgb(0 0 0 / .6); background: var(--tile); }
 .sp-art img { width: 100%; height: 100%; object-fit: cover; display: block; }
@@ -514,13 +514,13 @@ dialog.timeline-dialog::backdrop { background: rgb(0 0 0 / 0.5); }
 .sp-artist { font-size: 14px; color: var(--text-secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .sp-album { font-size: 12px; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .sp-device { justify-self: start; display: inline-flex; align-items: center; gap: 6px; max-width: 100%; margin-top: 6px; padding: 5px 11px 5px 8px; border: 0; border-radius: 14px;
-  background: color-mix(in srgb, #1db954 18%, transparent); color: #1db954; font: inherit; font-size: 12px; font-weight: 700; cursor: pointer; }
+  background: color-mix(in srgb, var(--sp-accent, #1db954) 18%, transparent); color: var(--sp-accent, #1db954); font: inherit; font-size: 12px; font-weight: 700; cursor: pointer; }
 .sp-device svg { flex: none; width: 15px; height: 15px; }
 .sp-device span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sp-devices { display: grid; gap: 4px; margin-top: 10px; padding: 6px; border-radius: 12px; background: color-mix(in srgb, var(--tile) 80%, transparent); }
 .sp-dev { display: flex; align-items: center; gap: 10px; padding: 9px 10px; border: 0; border-radius: 9px; background: none; color: inherit; font: inherit; font-size: 14px; text-align: left; cursor: pointer; }
 .sp-dev:hover { background: var(--tile-filled); }
-.sp-dev.is-active { color: #1db954; font-weight: 700; }
+.sp-dev.is-active { color: var(--sp-accent, #1db954); font-weight: 700; }
 .sp-dev i { margin-left: auto; font-style: normal; font-size: 10px; }
 .sp-dev:disabled { opacity: .45; cursor: default; }
 .sp-progress { margin-top: 14px; }
@@ -531,14 +531,14 @@ dialog.timeline-dialog::backdrop { background: rgb(0 0 0 / 0.5); }
 .sp-ctl { position: relative; width: 44px; height: 44px; display: grid; place-items: center; border: 0; border-radius: 50%; background: none; color: var(--text-primary); cursor: pointer; transition: transform .1s; }
 .sp-ctl:active { transform: scale(.92); }
 .sp-ctl svg { width: 24px; height: 24px; }
-.sp-ctl.is-on { color: #1db954; }
-.sp-ctl.is-on::after { content: ""; position: absolute; bottom: 4px; width: 4px; height: 4px; border-radius: 50%; background: #1db954; }
+.sp-ctl.is-on { color: var(--sp-accent, #1db954); }
+.sp-ctl.is-on::after { content: ""; position: absolute; bottom: 4px; width: 4px; height: 4px; border-radius: 50%; background: var(--sp-accent, #1db954); }
 .sp-ctl b { position: absolute; top: 9px; right: 8px; font-size: 9px; }
-.sp-play { width: 58px; height: 58px; background: #1db954; color: #fff; box-shadow: 0 6px 18px -6px #1db954; }
+.sp-play { width: 58px; height: 58px; background: var(--sp-accent, #1db954); color: #fff; box-shadow: 0 6px 18px -6px var(--sp-accent, #1db954); }
 .sp-play svg { width: 28px; height: 28px; }
 .sp-volume { display: flex; align-items: center; gap: 10px; margin-top: 8px; color: var(--text-secondary); }
 .sp-volume svg { flex: none; width: 20px; height: 20px; }
-.sp-volume input { flex: 1; min-width: 0; accent-color: #1db954; }
+.sp-volume input { flex: 1; min-width: 0; accent-color: var(--sp-accent, #1db954); }
 .sp-volume span { width: 28px; text-align: right; font-size: 12px; font-variant-numeric: tabular-nums; }
 .sp-error { margin-top: 8px; padding: 8px 10px; border-radius: 10px; background: color-mix(in srgb, #e0433f 16%, transparent); color: #e0433f; font-size: 13px; }
 .sp-label { margin: 14px 2px 6px; font-size: 11px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--text-secondary); }
@@ -547,9 +547,9 @@ dialog.timeline-dialog::backdrop { background: rgb(0 0 0 / 0.5); }
 .sp-list { flex: none; width: 84px; display: grid; gap: 5px; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
 .sp-cover { width: 84px; height: 84px; border-radius: 10px; overflow: hidden; background: var(--tile); box-shadow: 0 4px 12px -6px rgb(0 0 0 / .5); }
 .sp-cover img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.sp-list.is-playing .sp-cover { box-shadow: 0 0 0 2px #1db954; }
+.sp-list.is-playing .sp-cover { box-shadow: 0 0 0 2px var(--sp-accent, #1db954); }
 .sp-list-name { font-size: 12px; font-weight: 600; line-height: 1.25; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
-.sp-list.is-playing .sp-list-name { color: #1db954; }
+.sp-list.is-playing .sp-list-name { color: var(--sp-accent, #1db954); }
 /* The pane under the controls: Playlists · Search · Queue. Always the same height, so the widget does not grow or shrink;
    its lists scroll inside it (no scrollbar shown, a soft fade at the bottom). */
 .sp-pane { margin-top: 12px; container-type: inline-size; }
@@ -557,7 +557,7 @@ dialog.timeline-dialog::backdrop { background: rgb(0 0 0 / 0.5); }
 .sp-tab { flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 5px; height: 34px; padding: 0 10px; border: 0; border-radius: 17px;
   background: color-mix(in srgb, var(--tile) 85%, transparent); color: var(--text-secondary); font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
 .sp-tab svg { width: 15px; height: 15px; }
-.sp-tab.is-on { background: #1db954; color: #fff; }
+.sp-tab.is-on { background: var(--sp-accent, #1db954); color: #fff; }
 .sp-body { height: var(--sp-pane-height, 300px); display: flex; flex-direction: column; margin-top: 10px; min-height: 0; }
 .sp-scroll { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; padding-bottom: 18px;
   -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 26px), transparent); mask-image: linear-gradient(to bottom, #000 calc(100% - 26px), transparent); }
@@ -580,11 +580,11 @@ dialog.timeline-dialog::backdrop { background: rgb(0 0 0 / 0.5); }
 .sp-row-name { font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .sp-row-sub { font-size: 12px; color: var(--text-secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .sp-row-time { flex: none; font-size: 12px; color: var(--text-muted); font-variant-numeric: tabular-nums; }
-.sp-row.is-playing .sp-row-name, .sp-row.is-playing .sp-num { color: #1db954; }
+.sp-row.is-playing .sp-row-name, .sp-row.is-playing .sp-num { color: var(--sp-accent, #1db954); }
 .sp-add { flex: none; width: 34px; height: 34px; display: grid; place-items: center; border: 0; border-radius: 50%; background: none; color: var(--text-secondary); cursor: pointer; }
 .sp-add svg { width: 20px; height: 20px; }
 .sp-add:hover { background: color-mix(in srgb, var(--tile-filled) 70%, transparent); }
-.sp-add.is-done { color: #1db954; }
+.sp-add.is-done { color: var(--sp-accent, #1db954); }
 .sp-head { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
 .sp-head .sp-cover { flex: none; width: 48px; height: 48px; }
 .sp-back { flex: none; width: 34px; height: 34px; }
@@ -597,6 +597,24 @@ dialog.timeline-dialog::backdrop { background: rgb(0 0 0 / 0.5); }
 .sp-search svg { flex: none; width: 18px; height: 18px; }
 .sp-search input { flex: 1; min-width: 0; border: 0; outline: none; background: none; color: var(--text-primary); font: inherit; font-size: 15px; }
 .sp-search input::-webkit-search-cancel-button { cursor: pointer; }
+/* ----- Web radio (js/widgets/radio.js): the Spotify widget's look, in the radio's own colour ----- */
+.rd { --sp-accent: #f0643c; }
+.rd-art { position: relative; }
+.rd-art img { background: #fff; object-fit: contain !important; padding: 8%; box-sizing: border-box; }
+.rd-art .sp-art-empty svg { width: 62%; height: 62%; }
+.rd-onair { position: absolute; left: 8px; top: 8px; padding: 2px 7px; border-radius: 6px; background: var(--sp-accent); color: #fff; font-size: 10px; font-weight: 800; letter-spacing: .08em;
+  box-shadow: 0 2px 8px -2px var(--sp-accent); animation: rd-pulse 2s ease-in-out infinite; }
+@keyframes rd-pulse { 50% { opacity: .65; } }
+.rd-spacer { visibility: hidden; }
+.sp-volume.is-off { opacity: .4; }
+.rd-targets .sp-dev span { display: grid; min-width: 0; }
+.rd-targets .sp-dev small { font-size: 11px; font-weight: 400; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rd-group { margin: 6px 10px 0; font-size: 10.5px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--text-secondary); }
+.rd-scan { color: var(--sp-accent); }
+.rd-scan svg { flex: none; width: 18px; height: 18px; }
+.rd-logo { object-fit: contain; background: #fff; padding: 3px; box-sizing: border-box; }
+.rd-nologo { display: grid; place-items: center; background: var(--tile); color: var(--text-secondary); padding: 6px; }
+.rd-nologo svg { width: 100%; height: 100%; }
 /* As a page of its own (/spotify/widget) */
 .sp-page { margin: 0; min-height: 100vh; display: grid; place-items: start center; padding: 16px; background: var(--bg); color: var(--text-primary);
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }

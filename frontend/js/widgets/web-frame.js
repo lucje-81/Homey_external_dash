@@ -8,6 +8,7 @@ import { el, note } from '../dom.js';
 import { state } from '../state.js';
 import { t } from '../i18n.js';
 import { isSpotifyFrame, mountSpotify } from './spotify.js';
+import { isRadioFrame, mountRadio } from './radio.js';
 
 // Behind the Docker proxy, a page that refuses to be framed is fetched by the server and shown from there (server.js,
 // /local/frame), sandboxed. The answer is remembered per address for this page's lifetime.
@@ -47,6 +48,7 @@ export function mountWebFrame({ body, widget }) {
   if (url.protocol !== 'https:' && url.protocol !== 'http:') return note(body, 'Only http and https pages can be shown.');
   // this dashboard's own Spotify page: drawn as the widget itself (spotify.js), not framed
   if (state.config?.proxy === true && isSpotifyFrame(url)) return mountSpotify({ body, setTitle: null, t });
+  if (state.config?.proxy === true && isRadioFrame(url)) return mountRadio({ body, setTitle: null, t });
 
   const box = el('div', 'web-frame');
   applyFrameHeight(box, data.height);
