@@ -383,6 +383,8 @@ const LAYOUT_FITS = ['cover', 'contain'];
 let widgetLayout = readJson('widget-layout.json', {});
 // A symbol per dashboard (an emoji, chosen when it is made or renamed), for the row of symbols at the top
 let dashboardIcons = readJson('dashboard-icons.json', {});
+// The order of the dashboards, as dragged in the row of symbols (an array of ids)
+let dashboardOrder = readJson('dashboard-order.json', []);
 
 // ---------------------------------------------------------------------------------------------------------------
 // Web frames: pages that refuse to be shown in a frame (X-Frame-Options, CSP frame-ancestors) are fetched here and
@@ -788,6 +790,21 @@ async function handleLocal(req, res, pathname) {
   if (pathname === '/local/frame-info' && req.method === 'GET') return handleFrame(req, res, new URL(req.url, 'http://local').searchParams, true);
 
   if (pathname === '/local/dashboard-icons' && req.method === 'GET') return send(res, 200, dashboardIcons);
+  if (pathname === '/local/dashboard-order' && req.method === 'GET') return send(res, 200, dashboardOrder);
+  if (pathname === '/local/dashboard-order' && req.method === 'PUT') {
+    if (!req.headers.authorization || !isSameOrigin(req)) return send(res, 403, { error: 'Forbidden' });
+    let body;
+    try {
+      body = JSON.parse(await readBody(req, 8192));
+    } catch {
+      return send(res, 400, { error: 'Ongeldige JSON' });
+    }
+    if (!Array.isArray(body?.order)) return send(res, 400, { error: 'Ongeldige volgorde' });
+    dashboardOrder = [...new Set(body.order.filter((id) => typeof id === 'string' && /^[\w-]{1,64}$/.test(id)))].slice(0, 200);
+    writeJson('dashboard-order.json', dashboardOrder);
+    realtimeNamespace.to(LOCAL_URI).emit(LOCAL_URI, 'dashboard-order', dashboardOrder);
+    return send(res, 200, dashboardOrder);
+  }
   const iconMatch = pathname.match(/^\/local\/dashboard-icons\/([\w-]{1,64})$/);
   if (iconMatch && req.method === 'PUT') {
     if (!req.headers.authorization || !isSameOrigin(req)) return send(res, 403, { error: 'Forbidden' });
