@@ -146,6 +146,14 @@ export async function openAddWidget(dashboardId, column) {
         data: { url: `${location.origin}/spotify/widget`, height: { type: 1, value: 420 }, scrollEnabled: false },
       })));
     }
+    // Web radio, also from this dashboard's own server: a web frame on /radio/widget
+    if (state.config?.proxy === true && matches('Radio webradio')) {
+      const group = section(list, t('This dashboard'));
+      row(group, 'Radio', '', () => add(newWidget('web_frame', {
+        title: 'Radio',
+        data: { url: `${location.origin}/radio/widget`, height: { type: 1, value: 420 }, scrollEnabled: false },
+      })));
+    }
     // App widgets, by app.
     const byApp = new Map();
     for (const definition of appWidgets) {

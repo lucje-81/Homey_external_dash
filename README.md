@@ -109,6 +109,15 @@ curl -H "Authorization: Bearer <sleutel>" <HOMEY_URL>/api/manager/system/
   beneden, tot een duidelijke sprong (meer dan 8% van de langste); een kolom die duidelijk korter is, blijft zoals ze is.
   Niet in bewerkmodus; uit te zetten bij *Instellingen* → *Kolommen eindigen samen* (per browser).
   Een kolom die haar eigen hoogte moet houden: in bewerkmodus ⇕ onder de kolom uitzetten (per dashboard bewaard).
+- **Radio:** webradio vanuit deze server: zenders zoeken (radio-browser.info; zonder zoekterm de populairste in België),
+  favorieten (op de server bewaard, voor elk scherm), wat de zender nu speelt, en kiezen waar het speelt:
+  - *Via Homey*: elk Homey-toestel met een Flow-kaart om een adres af te spelen (zoals *Play URL* van de Sonos-app);
+  - *Op het netwerk*: spelers die een stream via UPnP/DLNA aannemen (Sonos, veel receivers zoals Marantz, Denon, Yamaha).
+    *Zoek spelers op het netwerk* vraagt elk adres van het netwerk van je Homey af (werkt ook vanuit Docker's eigen
+    netwerk). Een ander of groter netwerk: `RADIO_SCAN=192.168.1.0/24` in `.env` (meerdere met komma's);
+  - *Dit scherm*: de tablet of pc zelf (de stream loopt via deze server, zodat ook http-zenders spelen).
+  Toevoegen in bewerkmodus: *Widget toevoegen* → *Dit dashboard* → *Radio*. Een Sonos in een groep speelt via de
+  speler die de groep leidt.
 - **Titel als link:** in de instellingen van een widget, onder *Titel*, kies je bij *Titel opent* een ander dashboard.
   Tik je dan op de titel (met een klein pijltje erachter), dan opent dat dashboard. Niet in bewerkmodus. Bewaard door
   de Docker-proxy, voor elk scherm; de Homey-app merkt er niets van.
