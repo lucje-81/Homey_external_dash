@@ -251,6 +251,12 @@ proxy.on('proxyRes', (proxyRes, req) => {
   // Homey's own cookies have no business on this origin.
   delete proxyRes.headers['set-cookie'];
   if (req.withHomeyKey) proxyRes.headers['cache-control'] = proxyRes.headers['cache-control'] ?? 'no-store';
+  // An app widget's files keep their address when the app is updated: the browser asks every time whether there is a
+  // newer one (an unchanged file costs a short "not modified"), so a new version shows at the next load, not days later
+  else if (/^\/app\/[^/]+\/widgets\//.test(req.url || '')) {
+    proxyRes.headers['cache-control'] = 'no-cache';
+    delete proxyRes.headers.expires;
+  }
 });
 
 proxy.on('error', (error, req, res) => {
