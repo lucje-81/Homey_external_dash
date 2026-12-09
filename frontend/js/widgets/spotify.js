@@ -58,6 +58,7 @@ export function mountSpotify({ body, setTitle, t = (s) => s }) {
   let searching = 0;
   let queueData = null;
   let added = new Set();
+  let resuming = false;
   let status = null;
   let player = null;
   let playlists = null;
@@ -92,11 +93,15 @@ export function mountSpotify({ body, setTitle, t = (s) => s }) {
         + `<a class="sp-btn sp-primary" href="/spotify/login">${esc(t('Connect Spotify'))}</a></div>`;
       return;
     }
-    const item = player?.item;
+    // nothing plays: what played last stays, dimmed, and ▶ goes on with it (on its device, or the TV started again)
+    const resting = !player?.active && player?.last?.item ? player.last : null;
+    const item = player?.item || resting?.item;
     const art = item?.imageLarge || item?.image;
-    const progress = progressNow();
+    const progress = resting ? resting.progress || 0 : progressNow();
     const pct = item?.duration ? Math.min(100, (progress / item.duration) * 100) : 0;
     const device = player?.device;
+    const lastOn = resting ? resting.tv?.name || resting.device?.name : null;
+    root.classList.toggle('is-resting', !!resting);
     let html = art ? `<div class="sp-bg" style="background-image:url('${esc(art)}')"></div>` : '';
     html += '<div class="sp-top">'
       + `<div class="sp-art">${art ? `<img src="${esc(art)}" alt="">` : `<div class="sp-art-empty">${ICONS.speaker}</div>`}</div>`
@@ -104,7 +109,7 @@ export function mountSpotify({ body, setTitle, t = (s) => s }) {
       + `<div class="sp-track">${esc(item?.name || (player?.active ? t('Nothing playing') : t('Nothing playing')))}</div>`
       + `<div class="sp-artist">${esc(item?.artists || '')}</div>`
       + (item?.album ? `<div class="sp-album">${esc(item.album)}</div>` : '')
-      + `<button class="sp-device" data-sp="devices">${ICONS.speaker}<span>${esc(device?.name || t('Choose a device'))}</span></button>`
+      + `<button class="sp-device" data-sp="devices">${ICONS.speaker}<span>${esc(device?.name || (lastOn ? (resuming ? t('Starting…') : `${t('Last played on')} ${lastOn}`) : t('Choose a device')))}</span></button>`
       + '</div></div>';
     if (showDevices) html += devicesHtml();
     if (item) {
@@ -115,12 +120,15 @@ export function mountSpotify({ body, setTitle, t = (s) => s }) {
     html += '<div class="sp-controls">'
       + `<button class="sp-ctl${player?.shuffle ? ' is-on' : ''}" data-sp="shuffle" aria-label="${esc(t('Shuffle'))}">${ICONS.shuffle}</button>`
       + `<button class="sp-ctl" data-sp="previous" aria-label="${esc(t('Previous'))}">${ICONS.previous}</button>`
-      + `<button class="sp-ctl sp-play" data-sp="${playing ? 'pause' : 'play'}" aria-label="${esc(t(playing ? 'Pause' : 'Play'))}">${playing ? ICONS.pause : ICONS.play}</button>`
+      + `<button class="sp-ctl sp-play" data-sp="${resting ? 'resume' : playing ? 'pause' : 'play'}" aria-label="${esc(resting ? `${t('Go on playing on')} ${lastOn}` : t(playing ? 'Pause' : 'Play'))}"${resuming ? ' disabled' : ''}>${playing ? ICONS.pause : ICONS.play}</button>`
       + `<button class="sp-ctl" data-sp="next" aria-label="${esc(t('Next'))}">${ICONS.next}</button>`
       + `<button class="sp-ctl${player?.repeat && player.repeat !== 'off' ? ' is-on' : ''}" data-sp="repeat" aria-label="${esc(t('Repeat'))}">${ICONS.repeat}${player?.repeat === 'track' ? '<b>1</b>' : ''}</button>`
       + '</div>';
     if (device && device.canVolume && device.volume != null) {
       html += `<div class="sp-volume">${ICONS.volume}<input type="range" min="0" max="100" value="${device.volume}" data-sp-volume aria-label="${esc(t('Volume'))}"><span>${device.volume}</span></div>`;
+    } else if (resting) {
+      // the volume row stays (dimmed), so the widget keeps its height
+      html += `<div class="sp-volume is-off">${ICONS.volume}<input type="range" min="0" max="100" value="0" disabled aria-label="${esc(t('Volume'))}"><span></span></div>`;
     }
     if (error) html += `<div class="sp-error">${esc(error)}</div>`;
     now.innerHTML = html;
@@ -332,7 +340,29 @@ export function mountSpotify({ body, setTitle, t = (s) => s }) {
     devicesTimer = setTimeout(() => { if (showDevices && document.contains(root)) loadDevices(true); }, 3000);
   }
 
+  // go on with what played last: on the device picked in the list, or (none picked) where it played last
+  async function resume(payload = {}) {
+    resuming = true;
+    error = '';
+    showDevices = false;
+    draw();
+    try {
+      await call('POST', '/local/spotify/resume', payload);
+    } catch (e) {
+      error = e.message;
+      if (e.data?.noDevice) {
+        showDevices = true;
+        loadDevices();
+      }
+    } finally {
+      resuming = false;
+    }
+    draw();
+    setTimeout(poll, 600);
+  }
+
   async function startTv(id) {
+    if (!player?.active && player?.last?.item) return resume({ tvId: id });
     starting = id;
     error = '';
     draw();
@@ -378,6 +408,8 @@ export function mountSpotify({ body, setTitle, t = (s) => s }) {
       return;
     }
     if (action === 'tv') return startTv(button.dataset.id);
+    if (action === 'resume') return resume();
+    if (action === 'transfer' && !player?.active && player?.last?.item) return resume({ deviceId: button.dataset.id });
     if (action === 'transfer') {
       showDevices = false;
       return command({ action: 'transfer', deviceId: button.dataset.id, play: true });
