@@ -180,6 +180,11 @@ module.exports = function spotify({ readJson, writeJson, send, readBody, log, re
   let tvs = { at: 0, list: [], promise: null };
   const savedTvs = () => readJson('spotify-tvs.json', null) || {};
 
+  async function findApp(uri, cardId, arg) {
+    const items = await homeyGet(`/api/manager/flow/flowcardaction/${enc(uri)}/${enc(cardId)}/autocomplete?name=${enc(arg)}&query=spotify`);
+    return (Array.isArray(items) ? items : []).find((i) => /spotify/i.test(String(i?.name || ''))) || null;
+  }
+
   async function loadTvs() {
     if (!homeyGet) return [];
     const [cards, devices] = await Promise.all([homeyGet('/api/manager/flow/flowcardaction'), homeyGet('/api/manager/devices/device')]);
@@ -196,16 +201,18 @@ module.exports = function spotify({ readJson, writeJson, send, readBody, log, re
       if (args.length !== 1 || args[0].type !== 'autocomplete' || /input|source/i.test(last)) continue;
       if (!(/app|launch/i.test(last) || /app|applicati/i.test(`${card.title || ''} ${args[0].name}`))) continue;
       let app = null;
+      let offline = false;
       try {
-        const items = await homeyGet(`/api/manager/flow/flowcardaction/${enc(owner)}/${enc(card.id)}/autocomplete?name=${enc(args[0].name)}&query=spotify`);
-        app = (Array.isArray(items) ? items : []).find((i) => /spotify/i.test(String(i?.name || ''))) || null;
+        app = await findApp(owner, card.id, args[0].name);
       } catch {
+        offline = true; // a TV that is off does not answer
         complete = false;
       }
-      const entry = app ? { id: device.id, name: device.name, uri: owner, card: card.id, arg: args[0].name, app } : saved[device.id];
-      if (entry) list.push({ ...entry, name: device.name });
+      // Spotify found, or not known yet (the TV was off: asked again when it is started); a TV that answered without
+      // Spotify among its apps is left out
+      if (app || offline) list.push({ id: device.id, name: device.name, uri: owner, card: card.id, arg: args[0].name, app: app || saved[device.id]?.app || null });
     }
-    const next = Object.fromEntries(list.map((t) => [t.id, t]));
+    const next = Object.fromEntries(list.filter((t) => t.app).map((t) => [t.id, t]));
     if (JSON.stringify(next) !== JSON.stringify(saved)) writeJson('spotify-tvs.json', next);
     tvs = { at: complete ? Date.now() : Date.now() - 8 * 60000, list, promise: null };
     return list;
@@ -234,7 +241,18 @@ module.exports = function spotify({ readJson, writeJson, send, readBody, log, re
       await homeyRequest('PUT', `/api/manager/devices/device/${enc(deviceId)}/capability/onoff`, { value: true });
       await sleep(8000); // the TV wakes up
     }
-    await homeyRequest('POST', `/api/manager/flow/flowcardaction/${enc(tv.uri)}/${enc(tv.card)}/run`, { args: { [tv.arg]: tv.app } });
+    // the app as the TV names it: asked now if it was off before (a few tries, while it wakes up)
+    let { app } = tv;
+    for (let i = 0; !app && i < 6; i += 1) {
+      app = await findApp(tv.uri, tv.card, tv.arg).catch(() => null);
+      if (!app) await sleep(3000);
+    }
+    if (!app) throw Object.assign(new Error(`${tv.name} gaf geen Spotify-app door: staat de tv aan en is Spotify erop geïnstalleerd?`), { status: 502 });
+    if (!tv.app) {
+      tv.app = app;
+      writeJson('spotify-tvs.json', { ...savedTvs(), [tv.id]: tv });
+    }
+    await homeyRequest('POST', `/api/manager/flow/flowcardaction/${enc(tv.uri)}/${enc(tv.card)}/run`, { args: { [tv.arg]: app } });
     log(`Spotify: gestart op ${tv.name}, wachten tot de tv zich bij Spotify meldt`);
     // the TV's Spotify reports to Spotify a few seconds after it opened
     const words = tv.name.toLowerCase().split(/\W+/).filter((w) => w.length > 2 && w !== 'tv');
