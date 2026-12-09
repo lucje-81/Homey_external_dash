@@ -62,7 +62,34 @@ export function mountRadio({ body, setTitle, t = (s) => s }) {
   now.className = 'sp-now';
   const pane = document.createElement('div');
   pane.className = 'sp-pane';
-  root.append(now, pane);
+  // the player list lies over the pane, and a message over the bottom: neither changes the widget's height
+  const overlay = document.createElement('div');
+  overlay.className = 'sp-overlay';
+  overlay.hidden = true;
+  const toast = document.createElement('div');
+  toast.className = 'sp-toast';
+  toast.hidden = true;
+  root.append(now, pane, overlay, toast);
+  let toastShown = '';
+  let toastTimer = null;
+  function drawOverlay(problem) {
+    overlay.hidden = !showTargets;
+    if (showTargets) {
+      overlay.style.top = `${pane.offsetTop}px`;
+      overlay.innerHTML = targetsHtml();
+    }
+    if (problem && problem !== toastShown) {
+      toastShown = problem;
+      toast.textContent = problem;
+      toast.hidden = false;
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => { toast.hidden = true; error = ''; }, 7000);
+    } else if (!problem) {
+      toast.hidden = true;
+      toastShown = '';
+    }
+  }
+  toast.addEventListener('click', () => { toast.hidden = true; error = ''; });
   const audio = new Audio();
   audio.preload = 'none';
 
@@ -111,10 +138,9 @@ export function mountRadio({ body, setTitle, t = (s) => s }) {
       + '<div class="sp-info">'
       + `<div class="sp-track">${esc(s?.name || t('Choose a station'))}</div>`
       + `<div class="sp-artist">${esc(heard ? `♪ ${heard}` : st.title || (s ? [s.tags.join(' · ')].filter(Boolean).join('') : t('Favourites or search, below')))}</div>`
-      + (s && (s.codec || s.bitrate) ? `<div class="sp-album">${esc([s.country, s.codec, s.bitrate ? `${s.bitrate} kbps` : ''].filter(Boolean).join(' · '))}</div>` : '')
+      + `<div class="sp-album">${esc(s ? [s.country, s.codec, s.bitrate ? `${s.bitrate} kbps` : ''].filter(Boolean).join(' · ') || '\u00a0' : '\u00a0')}</div>`
       + `<button class="sp-device" data-rd="targets">${ICONS.speaker}<span>${esc(target?.name || t('Choose a player'))}</span></button>`
       + '</div></div>';
-    if (showTargets) html += targetsHtml();
     const favs = favorites();
     html += '<div class="sp-controls">'
       + `<button class="sp-ctl${s && isFavorite(s.id) ? ' is-on rd-fav' : ''}" data-rd="favorite" aria-label="${esc(t('Favourite'))}"${s ? '' : ' disabled'}>${s && isFavorite(s.id) ? ICONS.heartOn : ICONS.heart}</button>`
@@ -125,9 +151,8 @@ export function mountRadio({ body, setTitle, t = (s) => s }) {
       + '</div>';
     const canVolume = target && (target.kind === 'screen' || target.volume) && st.volume != null;
     html += `<div class="sp-volume${canVolume ? '' : ' is-off'}">${ICONS.volume}<input type="range" min="0" max="100" value="${st.volume ?? 0}" data-rd-volume aria-label="${esc(t('Volume'))}"${canVolume ? '' : ' disabled'}><span>${canVolume ? st.volume : ''}</span></div>`;
-    const problem = error || st.error;
-    if (problem) html += `<div class="sp-error">${esc(problem)}</div>`;
     now.innerHTML = html;
+    drawOverlay(error || st.error);
     markPlaying();
   }
 

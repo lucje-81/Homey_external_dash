@@ -51,6 +51,33 @@ export function mountSpotify({ body, setTitle, t = (s) => s }) {
   now.className = 'sp-now';
   const pane = document.createElement('div');
   pane.className = 'sp-pane';
+  // the device list lies over the pane, and a message over the bottom: neither changes the widget's height
+  const overlay = document.createElement('div');
+  overlay.className = 'sp-overlay';
+  overlay.hidden = true;
+  const toast = document.createElement('div');
+  toast.className = 'sp-toast';
+  toast.hidden = true;
+  let toastShown = '';
+  let toastTimer = null;
+  function drawOverlay() {
+    overlay.hidden = !showDevices;
+    if (showDevices) {
+      overlay.style.top = `${pane.offsetTop}px`;
+      overlay.innerHTML = devicesHtml();
+    }
+    if (error && error !== toastShown) {
+      toastShown = error;
+      toast.textContent = error;
+      toast.hidden = false;
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => { toast.hidden = true; error = ''; toastShown = ''; }, 7000);
+    } else if (!error && !toast.hidden) {
+      toast.hidden = true;
+      toastShown = '';
+    }
+  }
+  toast.addEventListener('click', () => { toast.hidden = true; error = ''; toastShown = ''; });
   let tab = 'playlists';
   let stack = []; // opened playlists, albums and artists: { uri, name, image, sub, data }
   let query = '';
@@ -108,14 +135,12 @@ export function mountSpotify({ body, setTitle, t = (s) => s }) {
       + '<div class="sp-info">'
       + `<div class="sp-track">${esc(item?.name || (player?.active ? t('Nothing playing') : t('Nothing playing')))}</div>`
       + `<div class="sp-artist">${esc(item?.artists || '')}</div>`
-      + (item?.album ? `<div class="sp-album">${esc(item.album)}</div>` : '')
+      + `<div class="sp-album">${esc(item?.album || '\u00a0')}</div>`
       + `<button class="sp-device" data-sp="devices">${ICONS.speaker}<span>${esc(device?.name || (lastOn ? (resuming ? t('Starting…') : `${t('Last played on')} ${lastOn}`) : t('Choose a device')))}</span></button>`
       + '</div></div>';
-    if (showDevices) html += devicesHtml();
-    if (item) {
-      html += `<div class="sp-progress"><div class="sp-bar"><i style="width:${pct.toFixed(2)}%"></i></div>`
-        + `<div class="sp-times"><span data-sp-pos>${mmss(progress)}</span><span>${mmss(item.duration)}</span></div></div>`;
-    }
+    // the progress always (empty without a song), so the widget keeps its height
+    html += `<div class="sp-progress${item ? '' : ' is-off'}"><div class="sp-bar"><i style="width:${pct.toFixed(2)}%"></i></div>`
+      + `<div class="sp-times"><span data-sp-pos>${item ? mmss(progress) : ''}</span><span>${item ? mmss(item.duration) : ''}</span></div></div>`;
     const playing = player?.playing === true;
     html += '<div class="sp-controls">'
       + `<button class="sp-ctl${player?.shuffle ? ' is-on' : ''}" data-sp="shuffle" aria-label="${esc(t('Shuffle'))}">${ICONS.shuffle}</button>`
@@ -126,16 +151,16 @@ export function mountSpotify({ body, setTitle, t = (s) => s }) {
       + '</div>';
     if (device && device.canVolume && device.volume != null) {
       html += `<div class="sp-volume">${ICONS.volume}<input type="range" min="0" max="100" value="${device.volume}" data-sp-volume aria-label="${esc(t('Volume'))}"><span>${device.volume}</span></div>`;
-    } else if (resting) {
-      // the volume row stays (dimmed), so the widget keeps its height
+    } else {
+      // the volume row stays (dimmed) when the device has none, so the widget keeps its height
       html += `<div class="sp-volume is-off">${ICONS.volume}<input type="range" min="0" max="100" value="0" disabled aria-label="${esc(t('Volume'))}"><span></span></div>`;
     }
-    if (error) html += `<div class="sp-error">${esc(error)}</div>`;
     now.innerHTML = html;
     if (now.parentNode !== root || pane.parentNode !== root) {
-      root.replaceChildren(now, pane);
+      root.replaceChildren(now, pane, overlay, toast);
       drawPane();
     }
+    drawOverlay();
     markPlaying();
   }
 

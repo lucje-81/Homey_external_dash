@@ -527,6 +527,15 @@ dialog.timeline-dialog::backdrop { background: rgb(0 0 0 / 0.5); }
 .sp-devices .sp-dev small { font-size: 11px; font-weight: 400; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .sp.is-resting .sp-art img, .sp.is-resting .sp-track, .sp.is-resting .sp-artist, .sp.is-resting .sp-album, .sp.is-resting .sp-progress { opacity: .55; }
 .sp.is-resting .sp-art img { filter: grayscale(.5); }
+.sp-progress.is-off { opacity: .35; }
+/* the device list as an overlay over the pane (top set by the widget), and messages as a short-lived bar at the bottom */
+.sp-overlay { position: absolute; left: 14px; right: 14px; bottom: 14px; z-index: 3; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none;
+  border-radius: 14px; background: var(--panel); box-shadow: 0 10px 30px -10px rgba(0,0,0,.55); }
+.sp-overlay::-webkit-scrollbar { display: none; }
+.sp-overlay .sp-devices { margin: 0; min-height: 100%; box-sizing: border-box; }
+.sp-toast { position: absolute; left: 18px; right: 18px; bottom: 18px; z-index: 4; padding: 10px 12px; border-radius: 12px; cursor: pointer;
+  background: #e0433f; color: #fff; font-size: 13px; line-height: 1.35; box-shadow: 0 8px 24px -8px rgba(0,0,0,.6); animation: sp-toast-in .2s ease-out; }
+@keyframes sp-toast-in { from { transform: translateY(8px); opacity: 0; } }
 .sp-dev-hint { margin: 4px 10px 2px; font-size: 11px; line-height: 1.35; color: var(--text-muted); }
 .sp-progress { margin-top: 14px; }
 .sp-bar { height: 5px; border-radius: 3px; background: color-mix(in srgb, var(--text-primary) 18%, transparent); overflow: hidden; }
@@ -545,7 +554,6 @@ dialog.timeline-dialog::backdrop { background: rgb(0 0 0 / 0.5); }
 .sp-volume svg { flex: none; width: 20px; height: 20px; }
 .sp-volume input { flex: 1; min-width: 0; accent-color: var(--sp-accent, #1db954); }
 .sp-volume span { width: 28px; text-align: right; font-size: 12px; font-variant-numeric: tabular-nums; }
-.sp-error { margin-top: 8px; padding: 8px 10px; border-radius: 10px; background: color-mix(in srgb, #e0433f 16%, transparent); color: #e0433f; font-size: 13px; }
 .sp-label { margin: 14px 2px 6px; font-size: 11px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--text-secondary); }
 .sp-lists { display: flex; gap: 10px; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; }
 .sp-lists::-webkit-scrollbar { display: none; }
