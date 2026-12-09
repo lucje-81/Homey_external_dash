@@ -181,10 +181,23 @@ module.exports = function createCarApp(ctx) {
     const quick = device.ui?.quickAction;
     if (quick && order.includes(quick)) order.splice(order.indexOf(quick), 1), order.unshift(quick);
     const controls = [];
+    // a gate (Compact Widgets, or a garage door): no tilting, and its up / stop / down said as a gate's
+    const gate = !!gateOf(device) || isClass(device, 'garagedoor');
     for (const id of order) {
       const cap = caps[id];
       const base = id.split('.')[0];
       if (cap == null || SKIP.has(base)) continue;
+      if (gate && /^windowcoverings_tilt/.test(base)) continue;
+      if (gate && base === 'windowcoverings_state' && cap.setable && Array.isArray(cap.values)) {
+        const words = { up: 'Openen', idle: 'Stop', down: 'Sluiten' };
+        const state = gateOf(device);
+        controls.push({
+          kind: 'enum', capability: id, title: 'Poort', value: cap.value ?? null,
+          text: state ? GATE_TEXT[state.state] || state.text || '' : formatCapability(cap),
+          options: cap.values.map((option) => ({ id: String(option.id), title: words[option.id] ?? option.title ?? String(option.id) })),
+        });
+        continue;
+      }
       const title = cap.title ?? id;
       const value = cap.value ?? null;
       if (cap.setable) {
