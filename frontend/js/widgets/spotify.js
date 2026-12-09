@@ -467,5 +467,7 @@ export function mountSpotify({ body, setTitle, t = (s) => s }) {
 
 // A web frame pointing at this dashboard's /spotify/widget is drawn as the widget itself
 export function isSpotifyFrame(url) {
-  return url.origin === location.origin && url.pathname.replace(/\/+$/, '') === '/spotify/widget';
+  // by its path only: the dashboard is opened at several addresses (at home by IP, outside by name), and the widget
+  // always talks to the server it is shown by
+  return /^https?:$/.test(url.protocol) && url.pathname.replace(/\/+$/, '') === '/spotify/widget';
 }
