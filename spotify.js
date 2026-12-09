@@ -294,12 +294,27 @@ module.exports = function spotify({ readJson, writeJson, send, readBody, log, re
     }
     const device = await homeyGet(`/api/manager/devices/device/${enc(deviceId)}`);
     const onoff = device?.capabilitiesObj?.onoff;
+    let { app } = tv;
     if (onoff && onoff.value !== true && onoff.setable !== false) {
       await homeyRequest('PUT', `/api/manager/devices/device/${enc(deviceId)}/capability/onoff`, { value: true });
-      await sleep(8000); // the TV wakes up
+      // An LG TV waking up: Homey says "on" at once, about 8 s later briefly "off" (not reachable yet), and only a few
+      // seconds after that it is really there. An app started before then gets lost. So: wait until it has been on
+      // again for a while, past that dip, and answers for its apps; then a few seconds more for webOS to settle.
+      const since = Date.now();
+      let steadyFrom = null;
+      while (Date.now() - since < 60000) {
+        await sleep(1500);
+        const on = (await homeyGet(`/api/manager/devices/device/${enc(deviceId)}`).catch(() => null))?.capabilitiesObj?.onoff?.value === true;
+        if (!on || Date.now() - since < 11000) { steadyFrom = null; continue; }
+        steadyFrom = steadyFrom || Date.now();
+        if (Date.now() - steadyFrom < 2000) continue;
+        const found = await findApp(tv.uri, tv.card, tv.arg).catch(() => null);
+        if (found) { app = found; break; }
+      }
+      log(`Spotify: ${tv.name} is opgestart na ${Math.round((Date.now() - since) / 1000)} s`);
+      await sleep(4000);
     }
     // the app as the TV names it: asked now if it was off before (a few tries, while it wakes up)
-    let { app } = tv;
     for (let i = 0; !app && i < 6; i += 1) {
       app = await findApp(tv.uri, tv.card, tv.arg).catch(() => null);
       if (!app) await sleep(3000);
@@ -309,12 +324,18 @@ module.exports = function spotify({ readJson, writeJson, send, readBody, log, re
       tv.app = app;
       writeJson('spotify-tvs.json', { ...savedTvs(), [tv.id]: { ...tv } });
     }
-    await homeyRequest('POST', `/api/manager/flow/flowcardaction/${enc(tv.uri)}/${enc(tv.card)}/run`, { args: { [tv.arg]: app } });
+    const launch = () => homeyRequest('POST', `/api/manager/flow/flowcardaction/${enc(tv.uri)}/${enc(tv.card)}/run`, { args: { [tv.arg]: app } });
+    await launch();
     log(`Spotify: gestart op ${tv.name}, wachten tot de tv zich bij Spotify meldt`);
     // the TV's Spotify reports to Spotify a few seconds after it opened
     const words = tv.name.toLowerCase().split(/\W+/).filter((w) => w.length > 2 && w !== 'tv');
-    for (let i = 0; i < 20; i += 1) {
+    for (let i = 0; i < 22; i += 1) {
       await sleep(2000);
+      // not reported after 20 s: the start got lost (the TV still busy), so once more
+      if (i === 10) {
+        log(`Spotify: ${tv.name} meldde zich nog niet, Spotify nog eens starten`);
+        await launch().catch(() => {});
+      }
       const list = (await listed()).filter((d) => !d.is_restricted);
       const tvsListed = list.filter((d) => /tv/i.test(d.type || ''));
       const found = (tv.spotifyName && list.find((d) => d.name === tv.spotifyName))
