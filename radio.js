@@ -96,14 +96,19 @@ module.exports = function radio({ homeyGet, homeyRequest, homeyUrl, readJson, wr
       const args = (card.args || []).filter((a) => a.type !== 'device');
       const text = args.filter((a) => a.type === 'text');
       const last = String(card.id || '').split(':').pop();
-      if (text.length !== 1 || !(/url|stream/i.test(last) || /url|stream/i.test(`${text[0].name} ${card.title || ''}`))) continue;
+      const words = `${last} ${text[0]?.name || ''} ${card.title || ''}`;
+      if (text.length !== 1 || !/url|stream/i.test(words)) continue;
+      // not a card that shows a web page (the Chromecast app's "Cast a webpage")
+      if (/web|page|pagina|site|image|afbeelding|video/i.test(`${last} ${card.title || ''}`)) continue;
       const others = args.filter((a) => a !== text[0]);
       // a card with only the address is best; one with a volume besides is fine too
       if (others.some((a) => !['range', 'number'].includes(a.type))) continue;
+      // the better card: one that says it is for sound, and the fewer other choices
+      const score = others.length * 10 + (/audio|sound|geluid|music|muziek|radio|stream/i.test(words) ? 0 : 5);
       const deviceId = owner.slice('homey:device:'.length);
       const best = byDevice.get(deviceId);
-      if (best && best.others.length <= others.length) continue;
-      byDevice.set(deviceId, { card: card.id, uri: owner, arg: text[0].name, others });
+      if (best && best.score <= score) continue;
+      byDevice.set(deviceId, { card: card.id, uri: owner, arg: text[0].name, others, score });
     }
     const list = [];
     for (const [deviceId, entry] of byDevice) {
