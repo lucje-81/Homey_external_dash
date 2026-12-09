@@ -135,7 +135,10 @@ curl -H "Authorization: Bearer <sleutel>" <HOMEY_URL>/api/manager/system/
   herhalen, volume, het Spotify Connect-toestel waarop het speelt (tik om te wisselen), en daaronder drie tabbladen met
   een vaste hoogte: *Playlists* (tik een playlist voor haar nummers; een nummer tikken speelt vanaf daar), *Zoeken*
   (nummers, artiesten, albums en playlists) en *Wachtrij* (wat nu speelt en wat volgt; met + zet je een nummer erbij).
-  Spotify toont alleen de nummers van je eigen playlists; die van anderen speel je in hun geheel af. Werkt in het webdashboard (de Homey-app toont de pagina niet, want die vraagt de aanmelding van dit dashboard).
+  Spotify toont alleen de nummers van je eigen playlists; die van anderen speel je in hun geheel af.
+  In de lijst met toestellen staan ook je tv's met een Spotify-app (via hun Flow-kaart *Start applicatie*, zoals LG):
+  aantikken zet de tv aan, start Spotify erop en zet de muziek erheen zodra de tv zich bij Spotify meldt. Google-speakers
+  (Cast) geeft Spotify pas door als er al iets op speelt; welke toestellen Spotify meldt, staat in de log. Werkt in het webdashboard (de Homey-app toont de pagina niet, want die vraagt de aanmelding van dit dashboard).
   1. Maak op developer.spotify.com (met je Premium-account) een app aan: *Web API* aangevinkt, als *Redirect URI*
      `https://<adres van je dashboard>/spotify/callback`.
   2. Zet de *Client ID* en het *Client secret* in `.env` als `SPOTIFY_CLIENT_ID=` en `SPOTIFY_CLIENT_SECRET=`, en start

@@ -106,12 +106,7 @@ export function mountSpotify({ body, setTitle, t = (s) => s }) {
       + (item?.album ? `<div class="sp-album">${esc(item.album)}</div>` : '')
       + `<button class="sp-device" data-sp="devices">${ICONS.speaker}<span>${esc(device?.name || t('Choose a device'))}</span></button>`
       + '</div></div>';
-    if (showDevices) {
-      html += '<div class="sp-devices">' + (devices == null ? `<div class="sp-note">${esc(t('Loading…'))}</div>`
-        : devices.length === 0 ? `<div class="sp-note">${esc(t('No Spotify device found. Open Spotify on a speaker, phone or computer first.'))}</div>`
-          : devices.map((d) => `<button class="sp-dev${d.active ? ' is-active' : ''}" data-sp="transfer" data-id="${esc(d.id)}"${d.restricted ? ' disabled' : ''}>`
-            + `<span class="sp-dev-icon">${TYPE_ICON[d.type] || '🔈'}</span><span>${esc(d.name)}</span>${d.active ? '<i>●</i>' : ''}</button>`).join('')) + '</div>';
-    }
+    if (showDevices) html += devicesHtml();
     if (item) {
       html += `<div class="sp-progress"><div class="sp-bar"><i style="width:${pct.toFixed(2)}%"></i></div>`
         + `<div class="sp-times"><span data-sp-pos>${mmss(progress)}</span><span>${mmss(item.duration)}</span></div></div>`;
@@ -299,11 +294,58 @@ export function mountSpotify({ body, setTitle, t = (s) => s }) {
     if (!sliding && !busy) draw();
   }
 
-  async function loadDevices() {
-    devices = null;
+  // The device list: what Spotify gives (asked again every few seconds while the list is open, as a TV or phone that
+  // just opened Spotify shows up a little later), and the TVs that can start Spotify themselves (through Homey)
+  function devicesHtml() {
+    let html = '<div class="sp-devices">';
+    if (devices == null) html += `<div class="sp-note">${esc(t('Loading…'))}</div>`;
+    else if (devices.length === 0) html += `<div class="sp-note">${esc(t('No Spotify device found. Open Spotify on a speaker, phone or computer first.'))}</div>`;
+    else {
+      html += devices.map((d) => `<button class="sp-dev${d.active ? ' is-active' : ''}" data-sp="transfer" data-id="${esc(d.id)}"${d.restricted ? ' disabled' : ''}>`
+        + `<span class="sp-dev-icon">${TYPE_ICON[d.type] || '🔈'}</span><span>${esc(d.name)}${d.restricted ? `<small>${esc(t('Spotify does not allow control of this device'))}</small>` : ''}</span>${d.active ? '<i>●</i>' : ''}</button>`).join('');
+    }
+    if (tvList?.length) {
+      html += `<div class="rd-group">${esc(t('Start Spotify on a TV'))}</div>`
+        + tvList.map((tv) => `<button class="sp-dev" data-sp="tv" data-id="${esc(tv.id)}"${starting ? ' disabled' : ''}><span class="sp-dev-icon">📺</span>`
+          + `<span>${esc(tv.name)}${starting === tv.id ? `<small>${esc(t('Starting Spotify on the TV…'))}</small>` : ''}</span></button>`).join('');
+    }
+    html += `<div class="sp-dev-hint">${esc(t('Google speakers (Cast) only show up here once something plays on them: Spotify does not list them otherwise.'))}</div>`;
+    return `${html}</div>`;
+  }
+
+  let devicesTimer = null;
+  let tvList = null;
+  let starting = null;
+  async function loadDevices(quiet) {
+    if (!quiet) {
+      devices = null;
+      draw();
+      call('GET', '/local/spotify/tvs').then((list) => { tvList = list; if (showDevices) draw(); }).catch(() => {});
+    }
+    const next = await call('GET', '/local/spotify/devices').catch(() => devices || []);
+    if (!showDevices) return;
+    if (JSON.stringify(next) !== JSON.stringify(devices)) {
+      devices = next;
+      draw();
+    }
+    clearTimeout(devicesTimer);
+    devicesTimer = setTimeout(() => { if (showDevices && document.contains(root)) loadDevices(true); }, 3000);
+  }
+
+  async function startTv(id) {
+    starting = id;
+    error = '';
     draw();
-    devices = await call('GET', '/local/spotify/devices').catch(() => []);
+    try {
+      await call('POST', '/local/spotify/tv', { deviceId: id });
+      showDevices = false;
+    } catch (e) {
+      error = e.message;
+    } finally {
+      starting = null;
+    }
     draw();
+    setTimeout(poll, 500);
   }
 
   async function command(payload) {
@@ -335,6 +377,7 @@ export function mountSpotify({ body, setTitle, t = (s) => s }) {
       else draw();
       return;
     }
+    if (action === 'tv') return startTv(button.dataset.id);
     if (action === 'transfer') {
       showDevices = false;
       return command({ action: 'transfer', deviceId: button.dataset.id, play: true });
