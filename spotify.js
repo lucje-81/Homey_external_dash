@@ -210,7 +210,9 @@ module.exports = function spotify({ readJson, writeJson, send, readBody, log, re
       }
       // Spotify found, or not known yet (the TV was off: asked again when it is started); a TV that answered without
       // Spotify among its apps is left out
-      if (app || offline) list.push({ id: device.id, name: device.name, uri: owner, card: card.id, arg: args[0].name, app: app || saved[device.id]?.app || null });
+      if (app || offline) {
+        list.push({ id: device.id, name: device.name, uri: owner, card: card.id, arg: args[0].name, app: app || saved[device.id]?.app || null, spotifyName: saved[device.id]?.spotifyName || null });
+      }
     }
     const next = Object.fromEntries(list.filter((t) => t.app).map((t) => [t.id, t]));
     if (JSON.stringify(next) !== JSON.stringify(saved)) writeJson('spotify-tvs.json', next);
@@ -234,7 +236,21 @@ module.exports = function spotify({ readJson, writeJson, send, readBody, log, re
     const tv = (await spotifyTvs()).find((t) => t.id === deviceId);
     if (!tv) throw Object.assign(new Error('Onbekende tv'), { status: 404 });
     const listed = async () => (await api('GET', '/me/player/devices'))?.devices || [];
-    const before = new Set((await listed()).map((d) => d.id));
+    const now = await listed();
+    const before = new Set(now.map((d) => d.id));
+    const remember = (found) => {
+      if (tv.spotifyName === found.name) return;
+      tv.spotifyName = found.name;
+      writeJson('spotify-tvs.json', { ...savedTvs(), [tv.id]: { ...tv } });
+    };
+    // its Spotify is open and reported already (its name from an earlier start): the music goes there, no new start
+    const open = tv.spotifyName && now.find((d) => d.name === tv.spotifyName && !d.is_restricted);
+    if (open) {
+      await api('PUT', '/me/player', { device_ids: [open.id], play: true });
+      player.at = 0;
+      log(`Spotify: muziek naar ${open.name} (${tv.name}, Spotify stond al open)`);
+      return { name: open.name };
+    }
     const device = await homeyGet(`/api/manager/devices/device/${enc(deviceId)}`);
     const onoff = device?.capabilitiesObj?.onoff;
     if (onoff && onoff.value !== true && onoff.setable !== false) {
@@ -250,7 +266,7 @@ module.exports = function spotify({ readJson, writeJson, send, readBody, log, re
     if (!app) throw Object.assign(new Error(`${tv.name} gaf geen Spotify-app door: staat de tv aan en is Spotify erop geïnstalleerd?`), { status: 502 });
     if (!tv.app) {
       tv.app = app;
-      writeJson('spotify-tvs.json', { ...savedTvs(), [tv.id]: tv });
+      writeJson('spotify-tvs.json', { ...savedTvs(), [tv.id]: { ...tv } });
     }
     await homeyRequest('POST', `/api/manager/flow/flowcardaction/${enc(tv.uri)}/${enc(tv.card)}/run`, { args: { [tv.arg]: app } });
     log(`Spotify: gestart op ${tv.name}, wachten tot de tv zich bij Spotify meldt`);
@@ -260,11 +276,13 @@ module.exports = function spotify({ readJson, writeJson, send, readBody, log, re
       await sleep(2000);
       const list = (await listed()).filter((d) => !d.is_restricted);
       const tvsListed = list.filter((d) => /tv/i.test(d.type || ''));
-      const found = list.find((d) => !before.has(d.id) && /tv/i.test(d.type || ''))
+      const found = (tv.spotifyName && list.find((d) => d.name === tv.spotifyName))
+        || list.find((d) => !before.has(d.id) && /tv/i.test(d.type || ''))
         || list.find((d) => !before.has(d.id))
         || tvsListed.find((d) => words.some((w) => d.name.toLowerCase().includes(w)))
         || (tvsListed.length === 1 ? tvsListed[0] : null);
       if (found) {
+        remember(found);
         await api('PUT', '/me/player', { device_ids: [found.id], play: true });
         player.at = 0;
         log(`Spotify: muziek naar ${found.name} (${tv.name})`);
