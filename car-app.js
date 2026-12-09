@@ -233,6 +233,13 @@ module.exports = function createCarApp(ctx) {
 
   function quickToggle(device) {
     const caps = device.capabilitiesObj ?? {};
+    // A gate driven up and down (a Somfy gate, via Homey Link): a switch on its row, on = open; one tap opens or closes
+    // it (act() turns the switch into up or down)
+    const gate = gateOf(device);
+    if ((gate || isClass(device, 'garagedoor')) && caps.windowcoverings_state?.setable) {
+      const open = gate ? gate.state === 'open' || gate.state === 'opening' : caps.windowcoverings_state.value === 'up';
+      return { capability: 'windowcoverings_state', value: open };
+    }
     // A garage door gets its own toggle, whatever its quick action.
     for (const id of [device.ui?.quickAction, 'garagedoor_closed']) {
       const cap = caps[id];
@@ -623,6 +630,10 @@ module.exports = function createCarApp(ctx) {
           check(typeof value === 'number' && Number.isFinite(value), 'Ongeldige waarde', 400);
           if (cap.min != null) value = Math.max(cap.min, value);
           if (cap.max != null) value = Math.min(cap.max, value);
+        } else if (cap.type === 'enum' && capabilityId === 'windowcoverings_state' && typeof value === 'boolean') {
+          // the switch on a gate's row: on opens (up), off closes (down)
+          value = value ? 'up' : 'down';
+          check(cap.values?.some((option) => option.id === value), 'Ongeldige keuze', 400);
         } else if (cap.type === 'enum') {
           check(cap.values?.some((option) => String(option.id) === String(value)), 'Ongeldige keuze', 400);
           value = cap.values.find((option) => String(option.id) === String(value)).id;
