@@ -219,6 +219,9 @@ blijft hier.
 | Flows, moods (gekozen, favorieten, van een zone) | Regel die start bij een tik |
 | Camera's, grafieken, webpagina's, app-widgets, notities, tijdlijn, energie, weer, … | Niet (Android Auto laat dat niet toe) |
 
+Een poort die je in de app Compact Widgets aan zijn eindschakelaars koppelde (tabblad *Poorten*), toont in de auto
+dezelfde toestand als de poortwidget: *Dicht, Gaat open, Open, Gaat dicht, Halverwege gestopt* (live bijgewerkt).
+
 Dimmen en rolluiken gaan met vaste standen (0, 25, 50, 75, 100 %), een slot ontgrendelen en het alarm uitschakelen
 vragen een bevestiging.
 

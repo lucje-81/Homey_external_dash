@@ -121,9 +121,26 @@ module.exports = function createCarApp(ctx) {
   const deviceClass = (device) => device.virtualClass ?? device.class;
   const isClass = (device, ...classes) => classes.includes(deviceClass(device));
 
+  // Gates as the Compact Widgets app works them out from their end switches (its app settings, Gates tab): the same
+  // state as its gate widget. Asked of the app at most every few seconds; without the app (or that API), nothing.
+  const GATE_TEXT = { closed: 'Dicht', opening: 'Gaat open', open: 'Open', closing: 'Gaat dicht', stopped: 'Halverwege gestopt' };
+  let gates = { at: 0, map: {} };
+  async function loadGates() {
+    if (Date.now() - gates.at < 3000) return;
+    try {
+      const result = await homeyGet('/api/app/compact.widgets/gates');
+      gates = { at: Date.now(), map: result?.gates || {} };
+    } catch {
+      gates = { at: Date.now() + 57000, map: {} }; // the app is not there: ask again in a minute
+    }
+  }
+  const gateOf = (device) => gates.map[device.id] || null;
+
   // As the dashboard's tiles (devices.js, deviceStatus).
   function deviceStatus(device) {
     if (device.available === false) return 'Reageert niet';
+    const gate = gateOf(device);
+    if (gate) return GATE_TEXT[gate.state] || gate.text || '';
     const caps = device.capabilitiesObj ?? {};
     const temperature = caps.measure_temperature ?? caps.target_temperature;
     if (temperature?.value != null && isClass(device, 'airconditioning', 'thermostat', 'heater')) return formatCapability(temperature);
@@ -135,6 +152,7 @@ module.exports = function createCarApp(ctx) {
     if (caps.locked?.value != null && (!device.uiIndicator || device.uiIndicator === 'locked')) return capabilityText('locked', caps.locked);
     if (device.uiIndicator && caps[device.uiIndicator]) return capabilityText(device.uiIndicator, caps[device.uiIndicator]);
     if (caps.windowcoverings_set?.value != null) return `${Math.round(caps.windowcoverings_set.value * 100)} % open`;
+    if (caps.windowcoverings_state?.value != null) return formatCapability(caps.windowcoverings_state);
     if (caps.onoff?.value != null) return capabilityText('onoff', caps.onoff);
     return '';
   }
@@ -143,7 +161,7 @@ module.exports = function createCarApp(ctx) {
   function iconFor(device) {
     const kind = deviceClass(device);
     const caps = device.capabilitiesObj ?? {};
-    if (caps.garagedoor_closed) return 'garage';
+    if (caps.garagedoor_closed || gateOf(device)) return 'garage';
     if (caps.locked) return 'lock';
     if (kind === 'homealarm' || caps.homealarm_state) return 'alarm';
     if (['light', 'socket', 'thermostat', 'heater', 'fan', 'curtain', 'blinds', 'sunshade', 'windowcoverings', 'car', 'evcharger', 'sensor', 'speaker', 'tv', 'camera', 'doorbell', 'vacuumcleaner', 'airconditioning', 'kettle', 'coffeemachine', 'button'].includes(kind)) return kind;
@@ -419,7 +437,7 @@ module.exports = function createCarApp(ctx) {
 
   async function carDashboard(id, maxAge) {
     if (!carDashboards.has(id)) return null;
-    const d = await getData(maxAge);
+    const [d] = await Promise.all([getData(maxAge), loadGates()]);
     const dashboard = d.dashboards?.[id];
     return dashboard ? resolve(dashboard, d) : null;
   }
@@ -491,6 +509,7 @@ module.exports = function createCarApp(ctx) {
   const clients = new Set();
 
   function openStream(req, res, dashboardId, token) {
+    let gateTimer = null;
     res.writeHead(200, {
       'Content-Type': 'text/event-stream; charset=utf-8',
       'Cache-Control': 'no-store',
@@ -525,6 +544,10 @@ module.exports = function createCarApp(ctx) {
         }
         for (const uri of wanted) if (!uris.has(uri)) homey.retain(uri), uris.add(uri);
         for (const uri of [...uris]) if (!wanted.has(uri)) homey.release(uri), uris.delete(uri);
+        // A gate (Compact Widgets) changes with its end switches, which are not on the dashboard: looked at every 3 s
+        const showsGate = Object.keys(gates.map).some((id) => wanted.has(`homey:device:${id}`));
+        if (showsGate && !gateTimer) gateTimer = setInterval(() => client.refresh(), 3000);
+        if (!showsGate && gateTimer) gateTimer = clearInterval(gateTimer) ?? null;
         const text = JSON.stringify(model);
         if (text !== last) {
           last = text;
@@ -537,6 +560,7 @@ module.exports = function createCarApp(ctx) {
       },
       close() {
         clearTimeout(timer);
+        if (gateTimer) gateTimer = clearInterval(gateTimer) ?? null;
         if (!res.writableEnded) res.end();
         for (const uri of uris) homey.release(uri);
         uris.clear();
