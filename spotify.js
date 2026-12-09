@@ -106,12 +106,53 @@ module.exports = function spotify({ readJson, writeJson, send, readBody, log, re
     };
   }
 
+  // ----- what played last: kept here (data/spotify-last.json), as Spotify says nothing once no device is active -----
+  let last = readJson('spotify-last.json', null);
+  function rememberLast(data) {
+    if (!data.active || !data.item || !data.device) return;
+    const changed = !last || last.item?.uri !== data.item.uri || last.device?.id !== data.device.id;
+    last = { item: data.item, context: data.context, progress: data.progress, device: { id: data.device.id, name: data.device.name, type: data.device.type }, at: Date.now() };
+    if (changed) writeJson('spotify-last.json', last);
+  }
+  // the Homey TV a Spotify device is (its name remembered when it was started from here)
+  function tvOfDevice(name) {
+    const tv = name && Object.values(savedTvs()).find((x) => x.spotifyName === name);
+    return tv ? { id: tv.id, name: tv.name } : null;
+  }
+
+  // Go on with what played last: on a device Spotify lists (the last one, or the one chosen), or on a TV started through
+  // Homey; from the same song, at the same place, in the same playlist or album
+  async function resume({ deviceId, tvId }) {
+    if (!last?.item) throw Object.assign(new Error('Er is nog niets gespeeld om mee verder te gaan'), { status: 409 });
+    let target = deviceId || null;
+    if (!target) {
+      const devices = (await api('GET', '/me/player/devices'))?.devices || [];
+      const same = devices.find((d) => d.id === last.device?.id || d.name === last.device?.name);
+      const tv = tvId || tvOfDevice(last.device?.name)?.id;
+      if (same && !same.is_restricted) target = same.id;
+      else if (tv) target = (await startOnTv(tv, { play: false })).id;
+      else throw Object.assign(new Error(`${last.device?.name || 'Het laatste toestel'} is niet beschikbaar: kies een toestel`), { status: 409, noDevice: true });
+    }
+    const context = last.context?.uri && /^spotify:(playlist|album|show):/.test(last.context.uri) ? last.context.uri : null;
+    const body = context
+      ? { context_uri: context, offset: { uri: last.item.uri }, position_ms: last.progress || 0 }
+      : { uris: [last.item.uri], position_ms: last.progress || 0 };
+    await api('PUT', `/me/player/play?device_id=${enc(target)}`, body);
+    player.at = 0;
+    log(`Spotify: verder met ${last.item.name} op ${last.device?.name || target}`);
+    return { ok: true };
+  }
+
   async function getPlayer() {
     if (Date.now() - player.at < PLAYER_TTL && player.data) return player.data;
     if (player.promise) return player.promise;
     player.promise = api('GET', '/me/player?additional_types=track,episode')
       .then((p) => {
-        player = { at: Date.now(), data: slimPlayer(p), promise: null };
+        const data = slimPlayer(p);
+        rememberLast(data);
+        // nothing plays: what played last, to go on with (the widget shows it dimmed, ▶ goes on)
+        if (!data.active && last) data.last = { ...last, tv: tvOfDevice(last.device?.name) };
+        player = { at: Date.now(), data, promise: null };
         return player.data;
       })
       .catch((error) => {
@@ -232,7 +273,7 @@ module.exports = function spotify({ readJson, writeJson, send, readBody, log, re
     return tvs.promise;
   }
 
-  async function startOnTv(deviceId) {
+  async function startOnTv(deviceId, { play = true } = {}) {
     const tv = (await spotifyTvs()).find((t) => t.id === deviceId);
     if (!tv) throw Object.assign(new Error('Onbekende tv'), { status: 404 });
     const listed = async () => (await api('GET', '/me/player/devices'))?.devices || [];
@@ -246,10 +287,10 @@ module.exports = function spotify({ readJson, writeJson, send, readBody, log, re
     // its Spotify is open and reported already (its name from an earlier start): the music goes there, no new start
     const open = tv.spotifyName && now.find((d) => d.name === tv.spotifyName && !d.is_restricted);
     if (open) {
-      await api('PUT', '/me/player', { device_ids: [open.id], play: true });
+      if (play) await api('PUT', '/me/player', { device_ids: [open.id], play: true });
       player.at = 0;
       log(`Spotify: muziek naar ${open.name} (${tv.name}, Spotify stond al open)`);
-      return { name: open.name };
+      return { name: open.name, id: open.id };
     }
     const device = await homeyGet(`/api/manager/devices/device/${enc(deviceId)}`);
     const onoff = device?.capabilitiesObj?.onoff;
@@ -283,10 +324,10 @@ module.exports = function spotify({ readJson, writeJson, send, readBody, log, re
         || (tvsListed.length === 1 ? tvsListed[0] : null);
       if (found) {
         remember(found);
-        await api('PUT', '/me/player', { device_ids: [found.id], play: true });
+        if (play) await api('PUT', '/me/player', { device_ids: [found.id], play: true });
         player.at = 0;
         log(`Spotify: muziek naar ${found.name} (${tv.name})`);
-        return { name: found.name };
+        return { name: found.name, id: found.id };
       }
     }
     throw Object.assign(new Error(`Spotify is gestart op ${tv.name}, maar de tv meldde zich niet bij Spotify. Is de Spotify-app op de tv aangemeld met hetzelfde account?`), { status: 504 });
@@ -409,6 +450,16 @@ module.exports = function spotify({ readJson, writeJson, send, readBody, log, re
         if (typeof body?.deviceId !== 'string' || !/^[\w-]{1,64}$/.test(body.deviceId)) return send(res, 400, { error: 'Ongeldige tv' });
         return send(res, 200, await startOnTv(body.deviceId));
       }
+      if (pathname === '/local/spotify/resume' && req.method === 'POST') {
+        let body;
+        try {
+          body = JSON.parse((await readBody(req, 1024)) || '{}');
+        } catch {
+          return send(res, 400, { error: 'Ongeldige JSON' });
+        }
+        const id = (v) => (typeof v === 'string' && /^[\w-]{1,80}$/.test(v) ? v : undefined);
+        return send(res, 200, await resume({ deviceId: id(body?.deviceId), tvId: id(body?.tvId) }));
+      }
       if (pathname === '/local/spotify/command' && req.method === 'POST') {
         let body;
         try {
@@ -427,7 +478,7 @@ module.exports = function spotify({ readJson, writeJson, send, readBody, log, re
     } catch (error) {
       // 404 from the player: no active device; 403: not allowed (e.g. no Premium, or a restricted device)
       const status = error.status === 404 ? 409 : error.status === 401 ? 409 : error.status || 502;
-      return send(res, status, { error: error.message, reason: error.reason || null, noDevice: error.status === 404 });
+      return send(res, status, { error: error.message, reason: error.reason || null, noDevice: error.noDevice === true || error.status === 404 });
     }
   }
 
