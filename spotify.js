@@ -21,7 +21,7 @@ const PLAYER_TTL = 1500; // several browsers polling share one request
 const CONTEXT_URI = /^spotify:(playlist|album|artist|show):\w{1,64}$/;
 const ITEM_URI = /^spotify:(track|episode):\w{1,64}$/;
 
-module.exports = function spotify({ readJson, writeJson, send, readBody, log, requestOrigin, isSameOrigin, announce }) {
+module.exports = function spotify({ readJson, writeJson, send, readBody, log, requestOrigin, isSameOrigin, announce, homeyGet, homeyRequest }) {
   const clientId = (process.env.SPOTIFY_CLIENT_ID || '').trim();
   const clientSecret = (process.env.SPOTIFY_CLIENT_SECRET || '').trim();
   const configured = Boolean(clientId && clientSecret);
@@ -170,6 +170,100 @@ module.exports = function spotify({ readJson, writeJson, send, readBody, log, re
     return { current: slimTrack(data?.currently_playing), items: (data?.queue || []).slice(0, 30).map((t) => slimTrack(t)).filter(Boolean) };
   }
 
+  // ----- TVs that can start Spotify themselves -----
+  // A TV's Spotify app is a Spotify Connect device only while it is open. So the TVs on Homey whose Flow card starts an
+  // app (LG: "Launch application") and offers Spotify are listed too: picked, the TV is turned on, Spotify is started on
+  // it through that card, and once the TV has reported to Spotify the music moves there. A TV that is off cannot give
+  // its list of apps, so what it gave last is kept (data/spotify-tvs.json).
+  const enc = encodeURIComponent;
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  let tvs = { at: 0, list: [], promise: null };
+  const savedTvs = () => readJson('spotify-tvs.json', null) || {};
+
+  async function loadTvs() {
+    if (!homeyGet) return [];
+    const [cards, devices] = await Promise.all([homeyGet('/api/manager/flow/flowcardaction'), homeyGet('/api/manager/devices/device')]);
+    const saved = savedTvs();
+    const list = [];
+    let complete = true;
+    for (const card of Object.values(cards || {})) {
+      const owner = String(card.ownerUri || '');
+      if (!owner.startsWith('homey:device:')) continue;
+      const device = devices?.[owner.slice('homey:device:'.length)];
+      if (!device || !['tv', 'tvbox', 'settopbox'].includes(device.virtualClass || device.class)) continue;
+      const args = (card.args || []).filter((a) => a.type !== 'device');
+      const last = String(card.id || '').split(':').pop();
+      if (args.length !== 1 || args[0].type !== 'autocomplete' || /input|source/i.test(last)) continue;
+      if (!(/app|launch/i.test(last) || /app|applicati/i.test(`${card.title || ''} ${args[0].name}`))) continue;
+      let app = null;
+      try {
+        const items = await homeyGet(`/api/manager/flow/flowcardaction/${enc(owner)}/${enc(card.id)}/autocomplete?name=${enc(args[0].name)}&query=spotify`);
+        app = (Array.isArray(items) ? items : []).find((i) => /spotify/i.test(String(i?.name || ''))) || null;
+      } catch {
+        complete = false;
+      }
+      const entry = app ? { id: device.id, name: device.name, uri: owner, card: card.id, arg: args[0].name, app } : saved[device.id];
+      if (entry) list.push({ ...entry, name: device.name });
+    }
+    const next = Object.fromEntries(list.map((t) => [t.id, t]));
+    if (JSON.stringify(next) !== JSON.stringify(saved)) writeJson('spotify-tvs.json', next);
+    tvs = { at: complete ? Date.now() : Date.now() - 8 * 60000, list, promise: null };
+    return list;
+  }
+
+  function spotifyTvs() {
+    if (Date.now() - tvs.at < 10 * 60000) return Promise.resolve(tvs.list);
+    if (!tvs.promise) {
+      tvs.promise = loadTvs().catch((error) => {
+        log(`Spotify: tv's in Homey: ${error.message}`);
+        tvs = { at: Date.now() - 8 * 60000, list: tvs.list, promise: null };
+        return tvs.list;
+      });
+    }
+    return tvs.promise;
+  }
+
+  async function startOnTv(deviceId) {
+    const tv = (await spotifyTvs()).find((t) => t.id === deviceId);
+    if (!tv) throw Object.assign(new Error('Onbekende tv'), { status: 404 });
+    const listed = async () => (await api('GET', '/me/player/devices'))?.devices || [];
+    const before = new Set((await listed()).map((d) => d.id));
+    const device = await homeyGet(`/api/manager/devices/device/${enc(deviceId)}`);
+    const onoff = device?.capabilitiesObj?.onoff;
+    if (onoff && onoff.value !== true && onoff.setable !== false) {
+      await homeyRequest('PUT', `/api/manager/devices/device/${enc(deviceId)}/capability/onoff`, { value: true });
+      await sleep(8000); // the TV wakes up
+    }
+    await homeyRequest('POST', `/api/manager/flow/flowcardaction/${enc(tv.uri)}/${enc(tv.card)}/run`, { args: { [tv.arg]: tv.app } });
+    log(`Spotify: gestart op ${tv.name}, wachten tot de tv zich bij Spotify meldt`);
+    // the TV's Spotify reports to Spotify a few seconds after it opened
+    const words = tv.name.toLowerCase().split(/\W+/).filter((w) => w.length > 2 && w !== 'tv');
+    for (let i = 0; i < 20; i += 1) {
+      await sleep(2000);
+      const list = (await listed()).filter((d) => !d.is_restricted);
+      const tvsListed = list.filter((d) => /tv/i.test(d.type || ''));
+      const found = list.find((d) => !before.has(d.id) && /tv/i.test(d.type || ''))
+        || list.find((d) => !before.has(d.id))
+        || tvsListed.find((d) => words.some((w) => d.name.toLowerCase().includes(w)))
+        || (tvsListed.length === 1 ? tvsListed[0] : null);
+      if (found) {
+        await api('PUT', '/me/player', { device_ids: [found.id], play: true });
+        player.at = 0;
+        log(`Spotify: muziek naar ${found.name} (${tv.name})`);
+        return { name: found.name };
+      }
+    }
+    throw Object.assign(new Error(`Spotify is gestart op ${tv.name}, maar de tv meldde zich niet bij Spotify. Is de Spotify-app op de tv aangemeld met hetzelfde account?`), { status: 504 });
+  }
+
+  // which devices Spotify gives, in the log when that changes (to see why one is missing)
+  let lastDevices = null;
+  function logDevices(list) {
+    const text = list.map((d) => `${d.name} (${d.type}${d.is_restricted ? ', niet bestuurbaar' : ''})`).join(', ') || 'geen';
+    if (text !== lastDevices) log(`Spotify: toestellen volgens Spotify: ${text}`);
+    lastDevices = text;
+  }
+
   function status() {
     return { configured, connected: Boolean(tokens?.refresh), user: tokens?.user || null };
   }
@@ -243,8 +337,12 @@ module.exports = function spotify({ readJson, writeJson, send, readBody, log, re
       }
       if (!configured || !tokens?.refresh) return send(res, 409, { error: 'Spotify is niet gekoppeld', ...status() });
       if (pathname === '/local/spotify/player' && req.method === 'GET') return send(res, 200, await getPlayer());
+      if (pathname === '/local/spotify/tvs' && req.method === 'GET') {
+        return send(res, 200, (await spotifyTvs()).map((t) => ({ id: t.id, name: t.name })));
+      }
       if (pathname === '/local/spotify/devices' && req.method === 'GET') {
         const data = await api('GET', '/me/player/devices');
+        logDevices(data?.devices || []);
         return send(res, 200, (data?.devices || []).map((d) => ({ id: d.id, name: d.name, type: d.type, active: d.is_active, volume: d.volume_percent, restricted: d.is_restricted })));
       }
       if (pathname === '/local/spotify/playlists' && req.method === 'GET') {
@@ -265,6 +363,16 @@ module.exports = function spotify({ readJson, writeJson, send, readBody, log, re
         return send(res, 200, await contents(uri));
       }
       if (pathname === '/local/spotify/queue' && req.method === 'GET') return send(res, 200, await queue());
+      if (pathname === '/local/spotify/tv' && req.method === 'POST') {
+        let body;
+        try {
+          body = JSON.parse((await readBody(req, 1024)) || '{}');
+        } catch {
+          return send(res, 400, { error: 'Ongeldige JSON' });
+        }
+        if (typeof body?.deviceId !== 'string' || !/^[\w-]{1,64}$/.test(body.deviceId)) return send(res, 400, { error: 'Ongeldige tv' });
+        return send(res, 200, await startOnTv(body.deviceId));
+      }
       if (pathname === '/local/spotify/command' && req.method === 'POST') {
         let body;
         try {

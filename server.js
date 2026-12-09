@@ -445,7 +445,7 @@ const carApp = require('./car-app.js')({
 
 // Spotify straight from this server (spotify.js): sign-in once from Settings, then what plays and the controls
 const spotify = require('./spotify.js')({
-  readJson, writeJson, send, readBody, log, requestOrigin, isSameOrigin,
+  readJson, writeJson, send, readBody, log, requestOrigin, isSameOrigin, homeyGet, homeyRequest,
   announce: (event, payload) => realtimeNamespace.to(LOCAL_URI).emit(LOCAL_URI, event, payload),
 });
 

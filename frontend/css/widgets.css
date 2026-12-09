@@ -523,6 +523,9 @@ dialog.timeline-dialog::backdrop { background: rgb(0 0 0 / 0.5); }
 .sp-dev.is-active { color: var(--sp-accent, #1db954); font-weight: 700; }
 .sp-dev i { margin-left: auto; font-style: normal; font-size: 10px; }
 .sp-dev:disabled { opacity: .45; cursor: default; }
+.sp-devices .sp-dev span { display: grid; min-width: 0; }
+.sp-devices .sp-dev small { font-size: 11px; font-weight: 400; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sp-dev-hint { margin: 4px 10px 2px; font-size: 11px; line-height: 1.35; color: var(--text-muted); }
 .sp-progress { margin-top: 14px; }
 .sp-bar { height: 5px; border-radius: 3px; background: color-mix(in srgb, var(--text-primary) 18%, transparent); overflow: hidden; }
 .sp-bar i { display: block; height: 100%; border-radius: 3px; background: var(--text-primary); transition: width 1s linear; }
@@ -607,8 +610,6 @@ dialog.timeline-dialog::backdrop { background: rgb(0 0 0 / 0.5); }
 @keyframes rd-pulse { 50% { opacity: .65; } }
 .rd-spacer { visibility: hidden; }
 .sp-volume.is-off { opacity: .4; }
-.rd-targets .sp-dev span { display: grid; min-width: 0; }
-.rd-targets .sp-dev small { font-size: 11px; font-weight: 400; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .rd-group { margin: 6px 10px 0; font-size: 10.5px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--text-secondary); }
 .rd-scan { color: var(--sp-accent); }
 .rd-scan svg { flex: none; width: 18px; height: 18px; }
