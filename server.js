@@ -277,6 +277,7 @@ class HomeyRealtime extends EventEmitter {
     this.connected = false;
     this.lastError = null;
     this.lastErrorAt = 0;
+    this.downSince = Date.now();
   }
 
   start() {
@@ -287,8 +288,24 @@ class HomeyRealtime extends EventEmitter {
       reconnectionDelayMax: 10000,
       rejectUnauthorized: !config.insecureTls,
     });
-    this.root.on('connect', () => this.handshake());
-    this.root.on('disconnect', (reason) => this.setConnected(false, `verbinding verbroken (${reason})`));
+    this.retries = 0;
+    // A watchdog: not connected for a minute while nothing is trying any more, then try again (no silent standstill)
+    setInterval(() => {
+      if (!this.connected && Date.now() - this.downSince > 60000 && !this.root.active) {
+        log('Realtime: nog altijd geen verbinding, opnieuw proberen');
+        this.root.connect();
+      }
+    }, 30000);
+    this.root.on('connect', () => {
+      this.retries = 0;
+      this.handshake();
+    });
+    this.root.on('disconnect', (reason) => {
+      this.setConnected(false, `verbinding verbroken (${reason})`);
+      // Homey closed it itself (a restart of its web service, a new login …): socket.io then does not try again by
+      // itself, so we do, a little later each time
+      if (reason === 'io server disconnect') this.reconnectSoon();
+    });
     this.root.on('connect_error', (error) => {
       this.setConnected(false, 'kan niet verbinden');
       // Also while never connected: say why, but not on every retry.
@@ -316,7 +333,14 @@ class HomeyRealtime extends EventEmitter {
           for (const uri of this.counts.keys()) this.subscribeOnHomey(uri);
           this.setConnected(true, `verbonden (${result.namespace})`);
         });
-        this.api.on('disconnect', (reason) => this.setConnected(false, `namespace verbroken (${reason})`));
+        this.api.on('disconnect', (reason) => {
+          this.setConnected(false, `namespace verbroken (${reason})`);
+          // closed by Homey: shake hands again (the root connection may still be there)
+          if (reason === 'io server disconnect') setTimeout(() => {
+            if (this.root.connected && !this.api.active) this.handshake();
+            else if (!this.root.active) this.reconnectSoon();
+          }, 2000);
+        });
         // The namespace can be refused when it raced a reconnect; shake hands again.
         const retry = () => setTimeout(() => {
           if (this.root.connected && !this.api.active) this.handshake();
@@ -329,7 +353,17 @@ class HomeyRealtime extends EventEmitter {
     });
   }
 
+  reconnectSoon() {
+    clearTimeout(this.reconnectTimer);
+    const wait = Math.min(30000, 2000 * 2 ** Math.min(this.retries, 4));
+    this.retries += 1;
+    this.reconnectTimer = setTimeout(() => {
+      if (!this.root.connected && !this.root.active) this.root.connect();
+    }, wait);
+  }
+
   setConnected(connected, why) {
+    if (!connected && this.connected) this.downSince = Date.now();
     if (this.connected === connected) return;
     this.connected = connected;
     log(`Realtime naar Homey: ${why}`);
