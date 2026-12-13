@@ -11,6 +11,7 @@ import { appUri } from './app-bridge.js';
 import { canEditDashboards } from './dashboard-save.js';
 import { initFit, isFit, setFit } from './fit.js';
 import { getTheme, initTheme, setTheme } from './theme.js';
+import { iconNode } from './drawn-icons.js';
 import { dashboardIcon, getNav, initNav, loadDashboardIcons, saveDashboardOrder, setNav, sortDashboards, watchDashboardIcons } from './dashboard-icons.js';
 import { enableIconDrag } from './nav-drag.js';
 import { isAlignColumns, loadColumnsFree, setAlignColumns, watchColumnsFree } from './align-columns.js';
@@ -60,7 +61,7 @@ function populateDashboardIcons(dashboards) {
     button.type = 'button';
     button.dataset.id = dashboard.id;
     const icon = dashboardIcon(dashboard.id);
-    if (icon) button.textContent = icon;
+    if (icon) button.append(iconNode(icon));
     else button.append(el('span', 'dash-letter', (dashboard.name || '?').trim().charAt(0).toUpperCase()));
     button.title = dashboard.name;
     button.setAttribute('aria-label', dashboard.name);

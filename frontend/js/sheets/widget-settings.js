@@ -21,6 +21,7 @@ import { WIDGET_MODES, canChooseWidgetMode, saveWidgetMode, widgetMode } from '.
 import { LAYOUT_FITS, LAYOUT_RATIOS, canChooseLayout, saveWidgetLayout, widgetLayout } from '../widget-layout.js';
 import { zoneIcon, zoneOrder } from '../zones.js';
 import { dashboardIcon, sortDashboards } from '../dashboard-icons.js';
+import { iconText } from '../drawn-icons.js';
 import { ZONE_ICONS } from '../icons.js';
 import { t } from '../i18n.js';
 
@@ -460,7 +461,7 @@ export async function openWidgetSettings(dashboardId, widget, name, options = {}
     if (canChooseLayout()) {
       const boards = sortDashboards(Object.values(state.dashboards ?? {})).filter((board) => board.id !== state.dashboardId);
       const names = { '': 'None' };
-      for (const board of boards) names[board.id] = `${dashboardIcon(board.id) ? `${dashboardIcon(board.id)} ` : ''}${board.name}`;
+      for (const board of boards) names[board.id] = `${iconText(dashboardIcon(board.id)) ? `${iconText(dashboardIcon(board.id))} ` : ''}${board.name}`;
       const current = draft.layout.link && names[draft.layout.link] ? draft.layout.link : '';
       rowButton(group, 'Title opens', names[current], () => open(choicePage('Title opens', ['', ...boards.map((b) => b.id)], names, 'link')));
     }

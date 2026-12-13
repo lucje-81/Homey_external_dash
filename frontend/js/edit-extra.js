@@ -10,6 +10,7 @@ import { CHEVRON_RIGHT, CLOSE_ICON, DASHBOARD_ICON, PLUS_CIRCLE_ICON, SEARCH_ICO
 import { openWidgetSettings } from './sheets/widget-settings.js';
 import { state } from './state.js';
 import { widgetTypeName } from './widgets/index.js';
+import { iconNode } from './drawn-icons.js';
 import { SUGGESTED_ICONS, dashboardIcon, saveDashboardIcon } from './dashboard-icons.js';
 import { isColumnFree, setColumnFree } from './align-columns.js';
 
@@ -272,7 +273,8 @@ function askName(titleText, initial, confirmLabel, initialIcon = '') {
       own.value = SUGGESTED_ICONS.includes(icon) ? '' : icon;
     };
     [''].concat(SUGGESTED_ICONS).forEach((symbol) => {
-      const b = el('button', symbol ? 'icon-choice' : 'icon-choice is-none', symbol || t('None'));
+      const b = el('button', symbol ? 'icon-choice' : 'icon-choice is-none', symbol ? '' : t('None'));
+      if (symbol) b.append(iconNode(symbol));
       b.type = 'button';
       b.dataset.icon = symbol;
       b.addEventListener('click', () => { icon = symbol; mark(); });
