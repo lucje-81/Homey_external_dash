@@ -19,6 +19,7 @@ ingebouwde widgets én de widgets van apps. Deze versie vult aan wat er nog ontb
 - Kolommen die samen eindigen (de ruimte wordt tussen de widgets verdeeld), per kolom uit te zetten
 - Een widgettitel die een ander dashboard opent
 - Camera's in eigen verhouding (16:9, 4:3, staand …), passend of vullend
+- Live camera: **geluid** aan/uit, en **spreken** via de microfoon van het scherm (alleen via https, en alleen als de camera-app op Homey geluid terug toelaat; een camera die dat niet doet, meldt de widget)
 - Eigen widgets vanuit de server: **Spotify** (zoeken, playlists, wachtrij, toestellen) en **Radio** (zenders zoeken,
   favorieten, spelen op Homey-luidsprekers, UPnP/DLNA-spelers op het netwerk of het scherm zelf)
 - Een Android Auto-app voor de auto (zie verder)
