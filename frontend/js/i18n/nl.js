@@ -178,6 +178,8 @@ export const NL = {
   // Instellingen van een widget
   'Show Title': 'Titel tonen',
   'Title opens': 'Titel opent',
+  Stream: 'Stroom',
+  'From Homey': 'Van Homey',
   'Custom Name': 'Eigen naam',
   Runs: 'Draait',
   'Web dashboard': 'Webdashboard',

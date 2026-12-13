@@ -489,6 +489,11 @@ const radio = require('./radio.js')({
   announce: (event, payload) => realtimeNamespace.to(LOCAL_URI).emit(LOCAL_URI, event, payload),
 });
 
+// Live camera streams from go2rtc (camera-streams.js, go2rtc.yaml): only when GO2RTC_URL is set
+const cameraStreams = require('./camera-streams.js').createCameraStreams({
+  url: process.env.GO2RTC_URL, send, readBody, log, isSameOrigin,
+});
+
 let frameUrls = { at: 0, urls: new Set() };
 
 async function frameAllowed(href) {
@@ -913,6 +918,8 @@ async function handleLocal(req, res, pathname) {
     if (LAYOUT_FITS.includes(body?.fit) && body.fit !== 'cover') layout.fit = body.fit;
     // the widget's title opens this dashboard
     if (typeof body?.link === 'string' && /^[\w-]{1,64}$/.test(body.link)) layout.link = body.link;
+    // a live camera's picture from go2rtc (camera-streams.js) instead of from Homey
+    if (typeof body?.stream === 'string' && /^[\w-]{1,64}$/.test(body.stream)) layout.stream = body.stream;
     const next = { ...widgetLayout };
     if (Object.keys(layout).length === 0) delete next[layoutMatch[1]];
     else next[layoutMatch[1]] = layout;
@@ -1039,6 +1046,10 @@ async function handle(req, res) {
   if (pathname.startsWith('/local/radio/')) {
     if (!isAuthenticated(req)) return send(res, 401, { error: 'Niet aangemeld' });
     return radio.handleLocal(req, res, pathname);
+  }
+  if (pathname === '/local/camera-streams' || pathname.startsWith('/local/camera-streams/')) {
+    if (!isAuthenticated(req)) return send(res, 401, { error: 'Niet aangemeld' });
+    return cameraStreams.handleLocal(req, res, pathname);
   }
   if (pathname.startsWith('/local/spotify/')) {
     if (!isAuthenticated(req)) return send(res, 401, { error: 'Niet aangemeld' });

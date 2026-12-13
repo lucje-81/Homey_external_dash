@@ -1,0 +1,67 @@
+// Camera streams from go2rtc, next to Homey: for a camera whose stream through Homey has no sound (a Reolink doorbell),
+// go2rtc (its own container, see go2rtc.yaml) takes the camera's RTSP stream itself, makes its sound opus for the
+// browser, and passes the browser's microphone back to the camera (RTSP backchannel). This server only hands WebRTC
+// offers on to go2rtc's API, which stays inside Docker's network; the picture and sound go from go2rtc to the browser.
+//
+// A stream named "<name>_spreken" (or "<name>_talk"), when there is one, is the one used for talking, so the stream for
+// watching can leave the backchannel closed (a doorbell's button is blocked while it is open).
+
+'use strict';
+
+const TALK_SUFFIXES = ['_spreken', '_talk'];
+
+function createCameraStreams({ url, send, readBody, log, isSameOrigin }) {
+  const base = String(url || '').trim().replace(/\/+$/, '');
+  let cache = null;
+  let cacheAt = 0;
+
+  async function api(path, options = {}) {
+    const response = await fetch(`${base}${path}`, { ...options, signal: AbortSignal.timeout(15000) });
+    const text = await response.text();
+    if (!response.ok) throw new Error(text.trim().slice(0, 200) || `go2rtc ${response.status}`);
+    return text ? JSON.parse(text) : null;
+  }
+
+  // The streams go2rtc knows, without the ones only for talking: [{ name, talk }]
+  async function streams() {
+    if (!base) return [];
+    if (cache && Date.now() - cacheAt < 30_000) return cache;
+    const all = Object.keys((await api('/api/streams')) ?? {});
+    cache = all.filter((name) => !TALK_SUFFIXES.some((s) => name.endsWith(s))).map((name) => ({
+      name,
+      talk: TALK_SUFFIXES.map((s) => name + s).find((n) => all.includes(n)) ?? name,
+    }));
+    cacheAt = Date.now();
+    return cache;
+  }
+
+  async function handleLocal(req, res, pathname) {
+    if (!base) return send(res, 200, []);
+    try {
+      if (pathname === '/local/camera-streams' && req.method === 'GET') return send(res, 200, (await streams()).map((s) => s.name));
+      const offer = pathname.match(/^\/local\/camera-streams\/([\w-]{1,64})\/offer$/);
+      if (offer && req.method === 'POST') {
+        if (!isSameOrigin(req)) return send(res, 403, { error: 'Forbidden' });
+        const stream = (await streams()).find((s) => s.name === offer[1]);
+        if (!stream) return send(res, 404, { error: 'Onbekende stroom' });
+        const body = JSON.parse(await readBody(req, 64 * 1024));
+        if (typeof body?.offer !== 'string' || !body.offer.startsWith('v=')) return send(res, 400, { error: 'Geen offer' });
+        const src = body.talk === true ? stream.talk : stream.name;
+        const answer = await api(`/api/webrtc?src=${encodeURIComponent(src)}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ type: 'offer', sdp: body.offer }),
+        });
+        return send(res, 200, { answerSdp: answer?.sdp ?? '' });
+      }
+      return send(res, 404, { error: 'Not found' });
+    } catch (error) {
+      log(`Camera (go2rtc): ${error.message}`);
+      return send(res, 502, { error: `go2rtc: ${error.message}` });
+    }
+  }
+
+  return { handleLocal, enabled: () => Boolean(base) };
+}
+
+module.exports = { createCameraStreams };
