@@ -108,6 +108,7 @@ function liveStream(videoId) {
       const { answerSdp, streamId } = await api('/offer', { offer: connection.localDescription.sdp });
       if (pc !== connection) return;
       await connection.setRemoteDescription({ type: 'answer', sdp: answerSdp });
+      shared.audioLine = audioLine(answerSdp);
       if (streamId) keepAlive = setInterval(() => api('/keep-alive', { streamId }).catch(() => {}), KEEP_ALIVE);
     } catch (error) {
       if (pc === connection) retryLater(`No live video: ${error.message}`);
@@ -139,12 +140,34 @@ function liveStream(videoId) {
   shared.retry = () => {
     if (shared.status !== '') start();
   };
+  // Whether sound comes in: Homey's answer has an audio line the camera sends on, and audio bytes arrive
+  shared.soundCheck = async () => {
+    const line = shared.audioLine;
+    let bytes = 0;
+    const stats = await pc?.getStats().catch(() => null);
+    stats?.forEach((report) => {
+      if (report.type === 'inbound-rtp' && (report.kind === 'audio' || report.mediaType === 'audio')) bytes += report.bytesReceived ?? 0;
+    });
+    console.info('Camera sound:', { line, bytes });
+    if (!line || !line.sends) return 'none';
+    return bytes > 0 ? 'ok' : 'silent';
+  };
   // A widget saw a frame; covers browsers that don't report the track unmuting.
   shared.playing = () => {
     if (pc != null && shared.status === 'Connecting…') showStatus('');
   };
   streams.set(videoId, shared);
   return shared;
+}
+
+// The audio line of Homey's answer: whether the camera sends sound on it, and with which codecs
+function audioLine(sdp) {
+  const part = String(sdp ?? '').split(/\r?\nm=/).find((p) => p.startsWith('audio'));
+  if (!part) return null;
+  const port = Number(part.split(' ')[1]);
+  const direction = (part.match(/a=(sendrecv|sendonly|recvonly|inactive)/) ?? [])[1] ?? 'sendrecv';
+  const codecs = [...part.matchAll(/a=rtpmap:\d+ ([\w-]+)\//g)].map((m) => m[1]);
+  return { sends: port !== 0 && (direction === 'sendrecv' || direction === 'sendonly'), direction, codecs };
 }
 
 // ---- Talking: the microphone of this screen to the camera (a doorbell's speaker) ----
@@ -241,10 +264,21 @@ export function mountCameraLive({ body, widget }) {
     speaker.setAttribute('aria-label', player.muted ? t('Sound on') : t('Sound off'));
     speaker.title = speaker.getAttribute('aria-label');
   };
+  let soundHint = null;
   speaker.addEventListener('click', () => {
     player.muted = !player.muted;
     if (!player.muted) player.play().catch(() => {});
     showSpeaker();
+    // a moment later: say so when no sound comes from the camera
+    clearTimeout(soundHint);
+    if (!player.muted && shared?.soundCheck) {
+      soundHint = setTimeout(async () => {
+        const result = await shared.soundCheck();
+        if (result === 'ok' || player.muted) return;
+        showStatus(result === 'none' ? t('The camera sends no sound to Homey') : t('No sound comes in from the camera'));
+        soundHint = setTimeout(() => showStatus(shared?.status ?? ''), 8000);
+      }, 2500);
+    }
   });
   showSpeaker();
   controls.append(speaker);
@@ -338,6 +372,7 @@ export function mountCameraLive({ body, widget }) {
     document.removeEventListener('webkitfullscreenchange', onFullscreenChange);
     document.removeEventListener('visibilitychange', onHidden);
     clearTimeout(talkHint);
+    clearTimeout(soundHint);
     clearTimeout(talkTimer);
     talk?.stop();
     unsubscribe?.();
