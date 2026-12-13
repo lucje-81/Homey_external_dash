@@ -13,10 +13,10 @@ rtsp:
   listen: ""               # no RTSP server
 
 webrtc:
-  listen: ":8555"          # picture and sound to the browser (TCP and UDP; published in docker-compose.yml)
+  listen: ":8556"          # picture and sound to the browser (TCP and UDP; published in docker-compose.yml; 8555 is Homey's own go2rtc on a SHS)
   candidates:
-    - ${GO2RTC_HOST_IP}:8555   # the address of this computer on your network
-    - stun:8555                # and your public address, for outside your home (with port 8555 forwarded)
+    - ${GO2RTC_HOST_IP}:8556   # the address of this computer on your network
+    - stun:8556                # and your public address, for outside your home (with port 8556 forwarded)
 
 streams:
   deurbel:
