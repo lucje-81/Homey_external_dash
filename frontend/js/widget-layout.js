@@ -6,6 +6,7 @@
 //          shape, also for live video), or '16:9', '4:3', '1:1', '3:4', '9:16' (taller the further down)
 //   fit:   'cover' (fills the frame, cropping the edges) or 'contain' (the whole picture, with bars)
 //   link:  for any widget: the dashboard its title opens ('' for none)
+//   stream: for a live camera: a stream of the dashboard's own go2rtc ('' for Homey's; see camera-streams.js)
 
 import { subscribe } from './realtime.js';
 import { state } from './state.js';
@@ -19,7 +20,7 @@ let onChange = () => {};
 export const canChooseLayout = () => state.config?.proxy === true;
 
 export function widgetLayout(widgetId) {
-  return { ratio: 'default', fit: 'cover', link: '', ...(layouts[widgetId] ?? {}) };
+  return { ratio: 'default', fit: 'cover', link: '', stream: '', ...(layouts[widgetId] ?? {}) };
 }
 
 function apply(next) {
@@ -30,9 +31,18 @@ function apply(next) {
   if (changed.length > 0) onChange(changed);
 }
 
+// The streams of the dashboard's own go2rtc, when there is one (GO2RTC_URL): names to choose for a live camera
+let cameraStreamNames = [];
+export const cameraStreams = () => cameraStreamNames;
+
 export async function loadWidgetLayout() {
   if (!canChooseLayout()) return;
-  layouts = (await state.client.api('GET', '/local/widget-layout').catch(() => null)) ?? layouts;
+  const [loaded, names] = await Promise.all([
+    state.client.api('GET', '/local/widget-layout').catch(() => null),
+    state.client.api('GET', '/local/camera-streams').catch(() => null),
+  ]);
+  layouts = loaded ?? layouts;
+  cameraStreamNames = Array.isArray(names) ? names : [];
 }
 
 export function watchWidgetLayout(handler) {

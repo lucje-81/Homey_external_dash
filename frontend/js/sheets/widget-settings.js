@@ -18,7 +18,7 @@ import { NOTE_COLORS } from '../widgets/note.js';
 import { sensorStyle } from '../widgets/sensors.js';
 import { state } from '../state.js';
 import { WIDGET_MODES, canChooseWidgetMode, saveWidgetMode, widgetMode } from '../widget-modes.js';
-import { LAYOUT_FITS, LAYOUT_RATIOS, canChooseLayout, saveWidgetLayout, widgetLayout } from '../widget-layout.js';
+import { LAYOUT_FITS, LAYOUT_RATIOS, cameraStreams, canChooseLayout, saveWidgetLayout, widgetLayout } from '../widget-layout.js';
 import { zoneIcon, zoneOrder } from '../zones.js';
 import { dashboardIcon, sortDashboards } from '../dashboard-icons.js';
 import { iconText } from '../drawn-icons.js';
@@ -570,6 +570,14 @@ export async function openWidgetSettings(dashboardId, widget, name, options = {}
       const group = section(root, 'Picture');
       rowButton(group, 'Proportions', RATIO_NAMES[draft.layout.ratio], () => open(choicePage('Proportions', LAYOUT_RATIOS, RATIO_NAMES, 'ratio')));
       rowButton(group, 'Show', FIT_NAMES[draft.layout.fit], () => open(choicePage('Show', LAYOUT_FITS, FIT_NAMES, 'fit')));
+      // a live camera: its stream from Homey, or from the dashboard's own go2rtc (with sound, talking)
+      const own = cameraStreams();
+      if (widget.type === 'device_camera_live' && (own.length > 0 || draft.layout.stream)) {
+        const names = { '': t('From Homey') };
+        for (const name of own) names[name] = `go2rtc: ${name}`;
+        if (draft.layout.stream && !names[draft.layout.stream]) names[draft.layout.stream] = `go2rtc: ${draft.layout.stream}`;
+        rowButton(group, 'Stream', names[draft.layout.stream || ''], () => open(choicePage('Stream', Object.keys(names), names, 'stream')));
+      }
       hint(root, 'Only in this web dashboard, for every screen; the Homey app keeps its own size.');
     }
     if (widget.type === 'web_frame') {

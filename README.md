@@ -19,7 +19,7 @@ ingebouwde widgets én de widgets van apps. Deze versie vult aan wat er nog ontb
 - Kolommen die samen eindigen (de ruimte wordt tussen de widgets verdeeld), per kolom uit te zetten
 - Een widgettitel die een ander dashboard opent
 - Camera's in eigen verhouding (16:9, 4:3, staand …), passend of vullend
-- Live camera: **geluid** aan/uit, en **spreken** via de microfoon van het scherm (alleen via https, en alleen als de camera-app op Homey geluid terug toelaat; een camera die dat niet doet, meldt de widget)
+- Live camera: **geluid** aan/uit, en **spreken** via de microfoon van het scherm (alleen via https, en alleen als de stroom geluid terug toelaat; een camera die dat niet doet, meldt de widget). Geeft Homey geen geluid door (Reolink-deurbel), dan kan de stroom uit een eigen go2rtc komen: zie *Camera met geluid en spreken (go2rtc)*
 - Eigen widgets vanuit de server: **Spotify** (zoeken, playlists, wachtrij, toestellen) en **Radio** (zenders zoeken,
   favorieten, spelen op Homey-luidsprekers, UPnP/DLNA-spelers op het netwerk of het scherm zelf)
 - Een Android Auto-app voor de auto (zie verder)
@@ -160,6 +160,23 @@ curl -H "Authorization: Bearer <sleutel>" <HOMEY_URL>/api/manager/system/
 - **Fout `EACCES: permission denied` op `/data`:** met deze versie past de container de rechten van `./data` zelf aan.
   Bij een oudere versie: `chown 1000:1000 data` en `docker compose restart`.
 - **Gezondheid:** `http://<ip>:8080/healthz` toont of de verbinding met Homey er is.
+
+## Camera met geluid en spreken (go2rtc)
+
+Sommige camera's (een Reolink-deurbel) geven via Homey alleen beeld door. Dan haalt een tweede container, **go2rtc**,
+de stroom rechtstreeks bij de camera (RTSP): met geluid dat de browser kan afspelen, en met de microfoon van het scherm
+terug naar de luidspreker van de deurbel.
+
+1. Zet in de camera RTSP aan (Reolink: Instellingen → Netwerk → Geavanceerd → Poortinstellingen, RTSP op 554) en in de
+   camera-instellingen *Audio opnemen*.
+2. Vul in `.env` in (zie `.env.example`): `GO2RTC_URL=http://go2rtc:1984`, `GO2RTC_HOST_IP` (het adres van deze pc),
+   `DOORBELL_IP`, `DOORBELL_USER` en `DOORBELL_PASSWORD`. Andere camera's: voeg ze toe in `go2rtc.yaml`.
+3. `docker compose up -d --build` (start ook go2rtc).
+4. Dashboard → *Bewerken* → camerawidget → *Widget bewerken* → *Beeld* → **Stroom**: `go2rtc: deurbel`.
+
+Beeld en geluid gaan van go2rtc rechtstreeks naar de browser op poort **8555** (TCP en UDP). Thuis werkt dat meteen;
+van buitenaf alleen als je poort 8555 doorstuurt in je router. Spreken loopt via een aparte stroom (`deurbel_spreken`),
+zodat de belknop werkt zolang niemand spreekt: een Reolink-deurbel negeert zijn knop tijdens het terugpraten.
 
 ## Beveiliging
 

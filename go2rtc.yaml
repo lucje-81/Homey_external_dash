@@ -1,0 +1,26 @@
+# go2rtc (https://github.com/AlexxIT/go2rtc): live camera streams with sound and talking back, for the camera widget
+# (Edit widget → Picture → Stream). Only used when GO2RTC_URL is set in .env. The ${...} values come from .env.
+#
+# Per camera two streams: one to watch (sound made opus for the browser, the backchannel closed so a doorbell's button
+# keeps working), and "<name>_spreken" for talking (the camera's RTSP stream with its backchannel).
+# Reolink: Preview_01_main is the main stream, Preview_01_sub the small one. A main stream in H.265 does not play in a
+# browser: take the sub stream, or set the camera's main stream to H.264.
+
+api:
+  listen: ":1984"          # only inside Docker's network: the dashboard hands it the browser's offers
+
+rtsp:
+  listen: ""               # no RTSP server
+
+webrtc:
+  listen: ":8555"          # picture and sound to the browser (TCP and UDP; published in docker-compose.yml)
+  candidates:
+    - ${GO2RTC_HOST_IP}:8555   # the address of this computer on your network
+    - stun:8555                # and your public address, for outside your home (with port 8555 forwarded)
+
+streams:
+  deurbel:
+    - rtsp://${DOORBELL_USER}:${DOORBELL_PASSWORD}@${DOORBELL_IP}:554/Preview_01_main#backchannel=0
+    - ffmpeg:deurbel#audio=opus
+  deurbel_spreken:
+    - rtsp://${DOORBELL_USER}:${DOORBELL_PASSWORD}@${DOORBELL_IP}:554/Preview_01_sub

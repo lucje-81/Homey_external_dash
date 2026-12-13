@@ -15,7 +15,7 @@ import { el, note } from '../dom.js';
 import { COLLAPSE_ICON, EXPAND_ICON } from '../icons.js';
 import { t } from '../i18n.js';
 import { state } from '../state.js';
-import { applyCameraLayout } from '../widget-layout.js';
+import { applyCameraLayout, widgetLayout } from '../widget-layout.js';
 
 const KEEP_ALIVE = 30_000; // Homey drops a stream after two minutes without one.
 const RETRY = 10_000;
@@ -43,18 +43,39 @@ async function wantsDataChannel(videoId) {
   return video?.options?.dataChannel !== false;
 }
 
+// Where a camera's stream comes from: Homey's video (its app's stream, through Homey's go2rtc), or a stream of the
+// dashboard's own go2rtc (camera-streams.js; chosen per widget: Edit widget → Picture → Stream) for a camera whose
+// stream through Homey lacks sound. Each gives an answer to the browser's offer, and Homey's wants a keep-alive.
+function homeySource(videoId) {
+  const api = (path, payload) => state.client.api('POST', `/api/manager/videos/video/${videoId}${path}`, payload);
+  return {
+    key: videoId,
+    dataChannel: () => wantsDataChannel(videoId),
+    offer: (sdp) => api('/offer', { offer: sdp }),
+    keepAlive: (streamId) => api('/keep-alive', { streamId }),
+  };
+}
+
+function go2rtcSource(name) {
+  return {
+    key: `go2rtc:${name}`,
+    dataChannel: async () => false,
+    offer: (sdp, talk) => state.client.api('POST', `/local/camera-streams/${encodeURIComponent(name)}/offer`, { offer: sdp, talk: talk === true }),
+    keepAlive: null,
+  };
+}
+
 // The stream of one camera video: { stream, status } for its widgets, where status is '' once frames arrive, else
 // what to show instead of "Live". subscribe(fn) calls fn with it on every change and returns an unsubscribe; the stream
 // runs while anyone is subscribed.
-function liveStream(videoId) {
-  if (streams.has(videoId)) return streams.get(videoId);
+function liveStream(source) {
+  if (streams.has(source.key)) return streams.get(source.key);
   const listeners = new Set();
   const shared = { stream: null, status: 'Connecting…' };
   let pc = null;
   let keepAlive = null;
   let retry = null;
-  const dataChannel = wantsDataChannel(videoId);
-  const api = (path, payload) => state.client.api('POST', `/api/manager/videos/video/${videoId}${path}`, payload);
+  const dataChannel = source.dataChannel();
   const emit = () => listeners.forEach((listener) => listener(shared));
   const showStatus = (text) => {
     shared.status = text;
@@ -105,11 +126,11 @@ function liveStream(videoId) {
       if (withDataChannel) connection.createDataChannel('data');
       await connection.setLocalDescription(await connection.createOffer());
       await iceGathered(connection, 3000);
-      const { answerSdp, streamId } = await api('/offer', { offer: connection.localDescription.sdp });
+      const { answerSdp, streamId } = await source.offer(connection.localDescription.sdp);
       if (pc !== connection) return;
       await connection.setRemoteDescription({ type: 'answer', sdp: answerSdp });
       shared.audioLine = audioLine(answerSdp);
-      if (streamId) keepAlive = setInterval(() => api('/keep-alive', { streamId }).catch(() => {}), KEEP_ALIVE);
+      if (streamId && source.keepAlive) keepAlive = setInterval(() => source.keepAlive(streamId).catch(() => {}), KEEP_ALIVE);
     } catch (error) {
       if (pc === connection) retryLater(`No live video: ${error.message}`);
     }
@@ -133,7 +154,7 @@ function liveStream(videoId) {
       if (listeners.size > 0) return;
       document.removeEventListener('visibilitychange', onVisibility);
       stop();
-      streams.delete(videoId);
+      streams.delete(source.key);
     };
   };
   // After an error, a tap on the status tries again.
@@ -156,7 +177,7 @@ function liveStream(videoId) {
   shared.playing = () => {
     if (pc != null && shared.status === 'Connecting…') showStatus('');
   };
-  streams.set(videoId, shared);
+  streams.set(source.key, shared);
   return shared;
 }
 
@@ -178,10 +199,9 @@ function audioLine(sdp) {
 const TALK_LIMIT = 3 * 60_000;
 export const canTalk = () => window.isSecureContext === true && typeof navigator.mediaDevices?.getUserMedia === 'function';
 
-async function startTalking(videoId) {
+async function startTalking(source) {
   const mic = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
   const connection = new RTCPeerConnection();
-  const api = (path, payload) => state.client.api('POST', `/api/manager/videos/video/${videoId}${path}`, payload);
   let keepAlive = null;
   const stop = () => {
     clearInterval(keepAlive);
@@ -192,15 +212,15 @@ async function startTalking(videoId) {
     // the same order as the picture's offer: audio (now also sent), video, data channel
     connection.addTransceiver(mic.getAudioTracks()[0], { direction: 'sendrecv', streams: [mic] });
     connection.addTransceiver('video', { direction: 'recvonly' });
-    if (await wantsDataChannel(videoId)) connection.createDataChannel('data');
+    if (await source.dataChannel()) connection.createDataChannel('data');
     await connection.setLocalDescription(await connection.createOffer());
     await iceGathered(connection, 3000);
-    const { answerSdp, streamId } = await api('/offer', { offer: connection.localDescription.sdp });
+    const { answerSdp, streamId } = await source.offer(connection.localDescription.sdp, true);
     await connection.setRemoteDescription({ type: 'answer', sdp: answerSdp });
     // whether the camera takes sound: its answer then receives on the audio line (recvonly or sendrecv)
     const audio = answerSdp.split(/\r?\nm=/).find((part) => part.startsWith('audio')) ?? '';
     const takesSound = /a=(sendrecv|recvonly)/.test(audio);
-    if (streamId) keepAlive = setInterval(() => api('/keep-alive', { streamId }).catch(() => {}), KEEP_ALIVE);
+    if (streamId && source.keepAlive) keepAlive = setInterval(() => source.keepAlive(streamId).catch(() => {}), KEEP_ALIVE);
     return { stop, takesSound };
   } catch (error) {
     stop();
@@ -217,7 +237,9 @@ export function mountCameraLive({ body, widget }) {
   if (device == null) return;
   const video = device.videos?.find((candidate) => candidate.id === widget.data?.deviceVideoId) ?? device.videos?.[0];
   const videoId = video?.videoObj?.id;
-  if (videoId == null) return note(body, `${device.name} has no live video.`);
+  const own = widgetLayout(widget.id).stream;
+  if (videoId == null && !own) return note(body, `${device.name} has no live video.`);
+  const source = own ? go2rtcSource(own) : homeySource(videoId);
 
   const frame = el('div', 'snapshot camera-live');
   const player = el('video');
@@ -227,10 +249,10 @@ export function mountCameraLive({ body, widget }) {
   // A fresh snapshot to show until the stream plays. Not when the stream is already live for another widget: its next
   // frame is a moment away, and the large snapshot would load and draw first on a slow device.
   const snapshot = device.images?.find((image) => image.type === 'camera')?.imageObj?.url;
-  if (snapshot && streams.get(videoId)?.status !== '') player.poster = `${state.client.base}${snapshot}?v=${Date.now()}`;
+  if (snapshot && streams.get(source.key)?.status !== '') player.poster = `${state.client.base}${snapshot}?v=${Date.now()}`;
   // Like the app: the name and the stream's title over the picture, a red "Live" once it plays, a full-screen button.
   const overlay = el('div', 'camera-overlay');
-  overlay.append(el('div', 'camera-name', `${widget.title ?? device.name} - ${video.title ?? 'Live'}`));
+  overlay.append(el('div', 'camera-name', `${widget.title ?? device.name} - ${own ?? video?.title ?? 'Live'}`));
   const status = el('button', 'camera-status');
   status.type = 'button';
   overlay.append(status);
@@ -314,7 +336,7 @@ export function mountCameraLive({ body, widget }) {
     if (mic.classList.contains('is-busy')) return undefined;
     showMic('busy');
     try {
-      const started = await startTalking(videoId);
+      const started = await startTalking(source);
       if (!mic.isConnected) return started.stop();
       // a camera that takes no sound back: nothing to keep open (a doorbell's button would stay blocked)
       if (!started.takesSound) {
@@ -357,7 +379,7 @@ export function mountCameraLive({ body, widget }) {
   player.addEventListener('loadeddata', () => shared?.playing());
   const play = () => {
     if (unsubscribe) return shared.retry();
-    shared = liveStream(videoId);
+    shared = liveStream(source);
     unsubscribe = shared.subscribe(update);
   };
 
