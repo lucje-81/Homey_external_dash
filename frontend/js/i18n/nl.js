@@ -373,6 +373,8 @@ export const NL = {
   'The camera does not take sound back': 'De camera neemt geen geluid terug',
   'No access to the microphone': 'Geen toegang tot de microfoon',
   'Talking did not work': 'Spreken lukte niet',
+  'The camera sends no sound to Homey': 'De camera stuurt geen geluid naar Homey',
+  'No sound comes in from the camera': 'Er komt geen geluid binnen van de camera',
   Higher: 'Hoger',
   Lower: 'Lager',
   Minimum: 'Minimum',
