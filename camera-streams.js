@@ -10,6 +10,11 @@
 
 const TALK_SUFFIXES = ['_spreken', '_talk'];
 
+// "rtsp://user:password@host" → "rtsp://***@host", also when the address is broken (spaces, a missing host)
+function hideSecrets(text) {
+  return String(text ?? '').replace(/([a-z][\w+.-]*:\/\/)[^/@\s"']*@/gi, '$1***@').replace(/([a-z][\w+.-]*:\/\/)[^"\s]*@/gi, '$1***@');
+}
+
 function createCameraStreams({ url, send, readBody, log, isSameOrigin }) {
   const base = String(url || '').trim().replace(/\/+$/, '');
   let cache = null;
@@ -56,8 +61,10 @@ function createCameraStreams({ url, send, readBody, log, isSameOrigin }) {
       }
       return send(res, 404, { error: 'Not found' });
     } catch (error) {
-      log(`Camera (go2rtc): ${error.message}`);
-      return send(res, 502, { error: `go2rtc: ${error.message}` });
+      // go2rtc's errors can hold the camera's address with its user name and password: never in a log or a browser
+      const message = hideSecrets(error.message);
+      log(`Camera (go2rtc): ${message}`);
+      return send(res, 502, { error: `go2rtc: ${message}` });
     }
   }
 

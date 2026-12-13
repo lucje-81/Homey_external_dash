@@ -10,7 +10,7 @@ api:
   listen: ":1984"          # only inside Docker's network: the dashboard hands it the browser's offers
 
 rtsp:
-  listen: ""               # no RTSP server
+  listen: ":8554"          # needed for the RTSP module (which also fetches the camera); not published outside Docker
 
 webrtc:
   listen: ":8556"          # picture and sound to the browser (TCP and UDP; published in docker-compose.yml; 8555 is Homey's own go2rtc on a SHS)
