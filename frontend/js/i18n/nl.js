@@ -370,6 +370,7 @@ export const NL = {
   'Sound on': 'Geluid aan',
   'Sound off': 'Geluid uit',
   Talk: 'Spreken',
+  'Hold to talk': 'Ingedrukt houden om te spreken',
   'Stop talking': 'Stoppen met spreken',
   Talking: 'Aan het spreken',
   'The camera does not take sound back': 'De camera neemt geen geluid terug',

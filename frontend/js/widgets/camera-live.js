@@ -221,7 +221,8 @@ async function startTalking(source) {
     const audio = answerSdp.split(/\r?\nm=/).find((part) => part.startsWith('audio')) ?? '';
     const takesSound = /a=(sendrecv|recvonly)/.test(audio);
     if (streamId && source.keepAlive) keepAlive = setInterval(() => source.keepAlive(streamId).catch(() => {}), KEEP_ALIVE);
-    return { stop, takesSound };
+    const track = mic.getAudioTracks()[0];
+    return { stop, takesSound, track };
   } catch (error) {
     stop();
     throw error;
@@ -305,54 +306,112 @@ export function mountCameraLive({ body, widget }) {
   showSpeaker();
   controls.append(speaker);
 
-  // Talking: tap to talk, tap again to stop
-  let talk = null;
+  // Talking, as an intercom: hold the microphone button to talk; meanwhile the camera's sound is off here, so what the
+  // doorbell's own microphone picks up from its speaker does not come back (echo). Let go to hear the answer. The
+  // connection for talking opens on the first press and stays open a little while after letting go, so the next
+  // press talks at once; then it closes, and a doorbell's button works again.
+  const TALK_IDLE = 20_000;
+  let talk = null; // { stop, takesSound, track }
+  let opening = null;
+  let holding = false;
+  let soundBefore = false;
   let talkTimer = null;
   let talkHint = null;
   const mic = el('button', 'camera-button camera-mic');
   mic.type = 'button';
   mic.innerHTML = MIC_ICON;
-  mic.setAttribute('aria-label', t('Talk'));
-  mic.title = t('Talk');
+  mic.setAttribute('aria-label', t('Hold to talk'));
+  mic.title = t('Hold to talk');
   const showMic = (mode, text) => {
     mic.classList.toggle('is-on', mode === 'on');
     mic.classList.toggle('is-busy', mode === 'busy');
-    mic.setAttribute('aria-label', mode === 'on' ? t('Stop talking') : t('Talk'));
-    mic.title = text || mic.getAttribute('aria-label');
     clearTimeout(talkHint);
     if (text) {
       showStatus(text);
       talkHint = setTimeout(() => showStatus(shared?.status ?? ''), 6000);
     } else showStatus(shared?.status ?? '');
   };
+  // the camera's sound on this screen, without the check the speaker button does
+  const setSound = (on) => {
+    player.muted = !on;
+    if (on) player.play().catch(() => {});
+    showSpeaker();
+  };
   const stopTalking = () => {
     clearTimeout(talkTimer);
     talk?.stop();
     talk = null;
+    if (holding) {
+      holding = false;
+      setSound(soundBefore);
+    }
     showMic('off');
   };
-  mic.addEventListener('click', async () => {
-    if (talk) return stopTalking();
-    if (mic.classList.contains('is-busy')) return undefined;
-    showMic('busy');
-    try {
-      const started = await startTalking(source);
-      if (!mic.isConnected) return started.stop();
-      // a camera that takes no sound back: nothing to keep open (a doorbell's button would stay blocked)
-      if (!started.takesSound) {
-        started.stop();
-        return showMic('off', t('The camera does not take sound back'));
+  const closeLater = () => {
+    clearTimeout(talkTimer);
+    talkTimer = setTimeout(stopTalking, holding ? TALK_LIMIT : TALK_IDLE);
+  };
+  const press = async (event) => {
+    if (event.button != null && event.button !== 0) return;
+    event.preventDefault();
+    if (holding) return;
+    holding = true;
+    soundBefore = !player.muted;
+    try { mic.setPointerCapture?.(event.pointerId); } catch { /* not a pointer */ }
+    if (!talk) {
+      showMic('busy');
+      try {
+        opening = opening ?? startTalking(source);
+        const started = await opening;
+        opening = null;
+        if (!mic.isConnected) return started.stop();
+        // a camera that takes no sound back: nothing to keep open (a doorbell's button would stay blocked)
+        if (!started.takesSound) {
+          started.stop();
+          holding = false;
+          return showMic('off', t('The camera does not take sound back'));
+        }
+        talk = started;
+      } catch (error) {
+        opening = null;
+        holding = false;
+        const denied = error?.name === 'NotAllowedError' || error?.name === 'SecurityError';
+        return showMic('off', denied ? t('No access to the microphone') : `${t('Talking did not work')}: ${error.message}`);
       }
-      talk = started;
-      talkTimer = setTimeout(stopTalking, TALK_LIMIT);
-      // the sound on too, to hear the answer
-      if (player.muted) speaker.click();
-      showMic('on');
-    } catch (error) {
-      const denied = error?.name === 'NotAllowedError' || error?.name === 'SecurityError';
-      showMic('off', denied ? t('No access to the microphone') : `${t('Talking did not work')}: ${error.message}`);
+      // let go while it was still connecting: keep it ready, but say nothing
+      if (!holding) {
+        talk.track.enabled = false;
+        closeLater();
+        return showMic('off');
+      }
     }
+    talk.track.enabled = true;
+    setSound(false);
+    closeLater();
+    showMic('on');
     return undefined;
+  };
+  const release = () => {
+    if (!holding) return;
+    holding = false;
+    if (talk) {
+      talk.track.enabled = false;
+      // let go: the visitor's answer can be heard
+      setSound(true);
+      closeLater();
+    }
+    showMic('off');
+  };
+  mic.addEventListener('pointerdown', press);
+  mic.addEventListener('pointerup', release);
+  mic.addEventListener('pointercancel', release);
+  mic.addEventListener('lostpointercapture', release);
+  mic.addEventListener('contextmenu', (event) => event.preventDefault());
+  mic.addEventListener('keydown', (event) => {
+    if ((event.key === ' ' || event.key === 'Enter') && !event.repeat) press(event);
+  });
+  mic.addEventListener('keyup', (event) => {
+    if (event.key === ' ' || event.key === 'Enter') release();
   });
   if (canTalk()) controls.append(mic);
   const onHidden = () => document.visibilityState === 'hidden' && talk && stopTalking();
@@ -363,9 +422,10 @@ export function mountCameraLive({ body, widget }) {
   player.addEventListener('loadedmetadata', () => onShape(player.videoWidth, player.videoHeight));
 
   const showStatus = (text) => {
-    status.textContent = text || (talk ? t('Talking') : 'Live');
+    const talking = holding && talk != null;
+    status.textContent = text || (talking ? t('Talking') : 'Live');
     status.classList.toggle('is-live', !text);
-    status.classList.toggle('is-talking', !text && !!talk);
+    status.classList.toggle('is-talking', !text && talking);
   };
   let shared = null;
   let unsubscribe = null;
