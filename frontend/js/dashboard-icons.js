@@ -7,6 +7,7 @@
 
 import { subscribe } from './realtime.js';
 import { STORAGE_KEY, params, state } from './state.js';
+import { DRAWN_SYMBOLS } from './drawn-icons.js';
 
 const ICONS_KEY = `${STORAGE_KEY}:dashboard-icons`;
 const NAV_KEY = `${STORAGE_KEY}:nav`;
@@ -15,7 +16,9 @@ const LOCAL_URI = 'homey:local:webdashboard';
 
 // Offered in the picker; any other emoji can be typed or pasted
 export const SUGGESTED_ICONS = ['🏠', '🛋️', '🛏️', '🍳', '🚿', '💡', '🌡️', '🔥', '❄️', '⚡', '☀️', '🔋', '🚗', '🔌', '🔒', '📷',
-  '🚪', '🌿', '🌳', '🏊', '🎵', '📺', '🧺', '🧹', '🐾', '👶', '🏢', '🛠️', '📊', '⭐', '🎄', '🏚️'];
+  '🚪', '🌿', '🌳', '🏊', '🎵', '📺', '🧺', '🧹', '🐾', '👶', '🏢', '🛠️', '📊', '⭐', '🎄', '🏚️',
+  // drawn here (no emoji exists for these): washing machine, dryer, dishwasher, vacuum
+  ...DRAWN_SYMBOLS];
 
 let icons = {};
 let order = [];
