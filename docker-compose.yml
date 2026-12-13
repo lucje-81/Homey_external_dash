@@ -17,7 +17,7 @@ services:
     restart: unless-stopped
     env_file: .env
     ports:
-      - "8555:8555/tcp"   # WebRTC: picture and sound to the browser
-      - "8555:8555/udp"
+      - "8556:8556/tcp"   # WebRTC: picture and sound to the browser
+      - "8556:8556/udp"
     volumes:
       - ./go2rtc.yaml:/config/go2rtc.yaml:ro

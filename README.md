@@ -174,8 +174,8 @@ terug naar de luidspreker van de deurbel.
 3. `docker compose up -d --build` (start ook go2rtc).
 4. Dashboard → *Bewerken* → camerawidget → *Widget bewerken* → *Beeld* → **Stroom**: `go2rtc: deurbel`.
 
-Beeld en geluid gaan van go2rtc rechtstreeks naar de browser op poort **8555** (TCP en UDP). Thuis werkt dat meteen;
-van buitenaf alleen als je poort 8555 doorstuurt in je router. Spreken loopt via een aparte stroom (`deurbel_spreken`),
+Beeld en geluid gaan van go2rtc rechtstreeks naar de browser op poort **8556** (TCP en UDP). Thuis werkt dat meteen;
+van buitenaf alleen als je poort 8556 doorstuurt in je router. Spreken loopt via een aparte stroom (`deurbel_spreken`),
 zodat de belknop werkt zolang niemand spreekt: een Reolink-deurbel negeert zijn knop tijdens het terugpraten.
 
 ## Beveiliging
