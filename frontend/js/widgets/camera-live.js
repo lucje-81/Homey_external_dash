@@ -13,6 +13,7 @@
 import { findDevice } from '../devices.js';
 import { el, note } from '../dom.js';
 import { COLLAPSE_ICON, EXPAND_ICON } from '../icons.js';
+import { t } from '../i18n.js';
 import { state } from '../state.js';
 import { applyCameraLayout } from '../widget-layout.js';
 
@@ -146,6 +147,48 @@ function liveStream(videoId) {
   return shared;
 }
 
+// ---- Talking: the microphone of this screen to the camera (a doorbell's speaker) ----
+// A connection of its own, started when "Talk" is tapped and closed again when it is tapped off (or after a few
+// minutes, or when the page is hidden): the picture keeps playing, and a doorbell's button works again once it is off
+// (a Reolink doorbell ignores its button while someone talks back). It works only when the camera's app gives Homey a
+// stream that can take sound back (go2rtc: RTSP/ONVIF backchannel), and only over https (the browser's microphone).
+const TALK_LIMIT = 3 * 60_000;
+export const canTalk = () => window.isSecureContext === true && typeof navigator.mediaDevices?.getUserMedia === 'function';
+
+async function startTalking(videoId) {
+  const mic = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+  const connection = new RTCPeerConnection();
+  const api = (path, payload) => state.client.api('POST', `/api/manager/videos/video/${videoId}${path}`, payload);
+  let keepAlive = null;
+  const stop = () => {
+    clearInterval(keepAlive);
+    mic.getTracks().forEach((track) => track.stop());
+    connection.close();
+  };
+  try {
+    // the same order as the picture's offer: audio (now also sent), video, data channel
+    connection.addTransceiver(mic.getAudioTracks()[0], { direction: 'sendrecv', streams: [mic] });
+    connection.addTransceiver('video', { direction: 'recvonly' });
+    if (await wantsDataChannel(videoId)) connection.createDataChannel('data');
+    await connection.setLocalDescription(await connection.createOffer());
+    await iceGathered(connection, 3000);
+    const { answerSdp, streamId } = await api('/offer', { offer: connection.localDescription.sdp });
+    await connection.setRemoteDescription({ type: 'answer', sdp: answerSdp });
+    // whether the camera takes sound: its answer then receives on the audio line (recvonly or sendrecv)
+    const audio = answerSdp.split(/\r?\nm=/).find((part) => part.startsWith('audio')) ?? '';
+    const takesSound = /a=(sendrecv|recvonly)/.test(audio);
+    if (streamId) keepAlive = setInterval(() => api('/keep-alive', { streamId }).catch(() => {}), KEEP_ALIVE);
+    return { stop, takesSound };
+  } catch (error) {
+    stop();
+    throw error;
+  }
+}
+
+const SPEAKER_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/></svg>';
+const MUTED_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M16 9.5l5 5M21 9.5l-5 5"/></svg>';
+const MIC_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></svg>';
+
 export function mountCameraLive({ body, widget }) {
   const device = findDevice(body, widget.data?.deviceId);
   if (device == null) return;
@@ -187,14 +230,86 @@ export function mountCameraLive({ body, widget }) {
   });
   document.addEventListener('fullscreenchange', onFullscreenChange);
   document.addEventListener('webkitfullscreenchange', onFullscreenChange);
-  frame.append(player, overlay, fullscreen);
+
+  // Listening: the camera's sound on this screen, off until tapped (a page may only play sound after a tap)
+  const controls = el('div', 'camera-controls');
+  const speaker = el('button', 'camera-button camera-speaker');
+  speaker.type = 'button';
+  const showSpeaker = () => {
+    speaker.innerHTML = player.muted ? MUTED_ICON : SPEAKER_ICON;
+    speaker.classList.toggle('is-on', !player.muted);
+    speaker.setAttribute('aria-label', player.muted ? t('Sound on') : t('Sound off'));
+    speaker.title = speaker.getAttribute('aria-label');
+  };
+  speaker.addEventListener('click', () => {
+    player.muted = !player.muted;
+    if (!player.muted) player.play().catch(() => {});
+    showSpeaker();
+  });
+  showSpeaker();
+  controls.append(speaker);
+
+  // Talking: tap to talk, tap again to stop
+  let talk = null;
+  let talkTimer = null;
+  let talkHint = null;
+  const mic = el('button', 'camera-button camera-mic');
+  mic.type = 'button';
+  mic.innerHTML = MIC_ICON;
+  mic.setAttribute('aria-label', t('Talk'));
+  mic.title = t('Talk');
+  const showMic = (mode, text) => {
+    mic.classList.toggle('is-on', mode === 'on');
+    mic.classList.toggle('is-busy', mode === 'busy');
+    mic.setAttribute('aria-label', mode === 'on' ? t('Stop talking') : t('Talk'));
+    mic.title = text || mic.getAttribute('aria-label');
+    clearTimeout(talkHint);
+    if (text) {
+      showStatus(text);
+      talkHint = setTimeout(() => showStatus(shared?.status ?? ''), 6000);
+    } else showStatus(shared?.status ?? '');
+  };
+  const stopTalking = () => {
+    clearTimeout(talkTimer);
+    talk?.stop();
+    talk = null;
+    showMic('off');
+  };
+  mic.addEventListener('click', async () => {
+    if (talk) return stopTalking();
+    if (mic.classList.contains('is-busy')) return undefined;
+    showMic('busy');
+    try {
+      const started = await startTalking(videoId);
+      if (!mic.isConnected) return started.stop();
+      // a camera that takes no sound back: nothing to keep open (a doorbell's button would stay blocked)
+      if (!started.takesSound) {
+        started.stop();
+        return showMic('off', t('The camera does not take sound back'));
+      }
+      talk = started;
+      talkTimer = setTimeout(stopTalking, TALK_LIMIT);
+      // the sound on too, to hear the answer
+      if (player.muted) speaker.click();
+      showMic('on');
+    } catch (error) {
+      const denied = error?.name === 'NotAllowedError' || error?.name === 'SecurityError';
+      showMic('off', denied ? t('No access to the microphone') : `${t('Talking did not work')}: ${error.message}`);
+    }
+    return undefined;
+  });
+  if (canTalk()) controls.append(mic);
+  const onHidden = () => document.visibilityState === 'hidden' && talk && stopTalking();
+  document.addEventListener('visibilitychange', onHidden);
+  frame.append(player, overlay, controls, fullscreen);
   body.append(frame);
   const onShape = applyCameraLayout(widget.id, frame, player, { live: true });
   player.addEventListener('loadedmetadata', () => onShape(player.videoWidth, player.videoHeight));
 
   const showStatus = (text) => {
-    status.textContent = text || 'Live';
+    status.textContent = text || (talk ? t('Talking') : 'Live');
     status.classList.toggle('is-live', !text);
+    status.classList.toggle('is-talking', !text && !!talk);
   };
   let shared = null;
   let unsubscribe = null;
@@ -221,6 +336,10 @@ export function mountCameraLive({ body, widget }) {
   return () => {
     document.removeEventListener('fullscreenchange', onFullscreenChange);
     document.removeEventListener('webkitfullscreenchange', onFullscreenChange);
+    document.removeEventListener('visibilitychange', onHidden);
+    clearTimeout(talkHint);
+    clearTimeout(talkTimer);
+    talk?.stop();
     unsubscribe?.();
     player.srcObject = null;
   };
