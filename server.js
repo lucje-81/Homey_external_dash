@@ -491,7 +491,7 @@ const radio = require('./radio.js')({
 
 // Live camera streams from go2rtc (camera-streams.js, go2rtc.yaml): only when GO2RTC_URL is set
 const cameraStreams = require('./camera-streams.js').createCameraStreams({
-  url: process.env.GO2RTC_URL, send, readBody, log, isSameOrigin,
+  url: process.env.GO2RTC_URL, send, readBody, log, isSameOrigin, castKey: process.env.CAST_KEY,
 });
 
 let frameUrls = { at: 0, urls: new Set() };
@@ -1015,6 +1015,8 @@ async function handle(req, res) {
   const { pathname } = new URL(req.url, 'http://local');
 
   if (pathname === '/healthz') return send(res, 200, { ok: true, homeyRealtime: homey.connected });
+  // a camera for a tv (Google Cast): the key in the address instead of signing in (camera-streams.js)
+  if (pathname.startsWith('/tv/')) return cameraStreams.handleCast(req, res, pathname, new URL(req.url, 'http://local').search);
   if (pathname === '/login') return handleLogin(req, res);
   if (pathname === '/logout') {
     return send(res, 302, '', { Location: config.password ? '/login' : '/', 'Set-Cookie': `${COOKIE}=; Path=/; Max-Age=0` });
