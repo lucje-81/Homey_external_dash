@@ -10,7 +10,7 @@
 // already live (a highlight's copy, when this screen's dashboard has the camera too) plays at once instead of standing
 // still on the snapshot.
 
-import { findDevice } from '../devices.js';
+import { findDevice, watchDevice } from '../devices.js';
 import { el, note } from '../dom.js';
 import { COLLAPSE_ICON, EXPAND_ICON } from '../icons.js';
 import { t } from '../i18n.js';
@@ -232,6 +232,33 @@ const SPEAKER_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
 const MUTED_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M16 9.5l5 5M21 9.5l-5 5"/></svg>';
 const MIC_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></svg>';
 
+// What a camera (a doorbell) detects, as Homey has it: shown on the picture, lit while it is true
+const DETECTIONS = [
+  ['alarm_doorbell', 'Ringing', 'ring', 'M12 3a5 5 0 0 0-5 5v3.5L5 15h14l-2-3.5V8a5 5 0 0 0-5-5zM10 18a2 2 0 0 0 4 0'],
+  ['alarm_person', 'Person', 'person', 'M12 4a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM6 20c0-3.3 2.7-6 6-6s6 2.7 6 6'],
+  ['alarm_package', 'Package', 'package', 'M4 8l8-4 8 4v8l-8 4-8-4zM4 8l8 4 8-4M12 12v8'],
+  ['alarm_vehicle', 'Vehicle', 'vehicle', 'M4 16v-4l2-5h12l2 5v4zM4 12h16M7 16v2M17 16v2'],
+  ['alarm_pet', 'Animal', 'pet', 'M8 7a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3zM16 7a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3zM5 11a1.5 1.5 0 1 0 0-3M19 11a1.5 1.5 0 1 0 0-3M12 11c-3 0-5 4-5 6s2 2 5 2 5 0 5-2-2-6-5-6z'],
+  ['alarm_motion', 'Motion', 'motion', 'M5 12h3M16 12h3M12 5v3M12 16v3M8 8l2 2M14 14l2 2M16 8l-2 2M8 16l2-2'],
+];
+
+function detectionsRow(device) {
+  const row = el('div', 'camera-detections');
+  const shown = DETECTIONS.filter(([id]) => device.capabilitiesObj?.[id] != null);
+  const draw = () => {
+    row.replaceChildren(...shown.map(([id, label, kind, path]) => {
+      const on = device.capabilitiesObj[id].value === true;
+      const chip = el('span', `camera-detection is-${kind}${on ? ' is-on' : ''}`);
+      chip.title = t(label);
+      chip.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${path}"/></svg>`;
+      if (on) chip.append(el('span', '', t(label)));
+      return chip;
+    }));
+  };
+  draw();
+  return { row, draw, any: shown.length > 0 };
+}
+
 export function mountCameraLive({ body, widget }) {
   const device = findDevice(body, widget.data?.deviceId);
   if (device == null) return;
@@ -360,6 +387,10 @@ export function mountCameraLive({ body, widget }) {
   controls.append(mic);
   const onHidden = () => document.visibilityState === 'hidden' && talk && stopTalking();
   document.addEventListener('visibilitychange', onHidden);
+  // person, package, animal … recognised by the camera: on the picture, lit while Homey says so
+  const detections = detectionsRow(device);
+  const stopWatching = detections.any ? watchDevice(device, (id) => DETECTIONS.some(([d]) => d === id) && detections.draw()) : null;
+  if (detections.any) frame.append(detections.row);
   frame.append(player, overlay, controls, fullscreen);
   body.append(frame);
   const onShape = applyCameraLayout(widget.id, frame, player, { live: true });
@@ -401,6 +432,7 @@ export function mountCameraLive({ body, widget }) {
     clearTimeout(talkTimer);
     talk?.stop();
     unsubscribe?.();
+    stopWatching?.();
     player.srcObject = null;
   };
 }
