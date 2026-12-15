@@ -31,8 +31,9 @@ streams:
     - rtsp://${DOORBELL_USER}:${DOORBELL_PASSWORD}@${DOORBELL_IP}:554/Preview_01_main#backchannel=0
   deurbel_sub:
     - rtsp://${DOORBELL_USER}:${DOORBELL_PASSWORD}@${DOORBELL_IP}:554/Preview_01_sub#backchannel=0
+  # with sound: gaps filled and 48 kHz stereo (with the camera's own sound the picture stood still, waiting for it)
   deurbel_tv:
-    - ffmpeg:deurbel_main#video=h264#audio=aac#raw=-vf scale=-2:1080 -force_key_frames expr:gte(t,n_forced*1)
+    - ffmpeg:deurbel_main#video=h264#audio=aac#raw=-vf scale=-2:1080 -force_key_frames expr:gte(t,n_forced*1) -af aresample=async=1:first_pts=0 -ar 48000 -ac 2
   # the same without sound (for a test: CAST_STREAM=deurbel_tv_beeld)
   deurbel_tv_beeld:
     - ffmpeg:deurbel_main#video=h264#raw=-vf scale=-2:1080 -force_key_frames expr:gte(t,n_forced*1)
