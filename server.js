@@ -1152,7 +1152,7 @@ homey.on('down', () => {
 // ---------------------------------------------------------------------------------------------------------------
 
 // The doorbell's camera on the TVs that are on, when it rings (doorbell-cast.js, cast.js)
-const doorbellCast = require('./doorbell-cast.js').createDoorbellCast({ homey, homeyGet, log });
+const doorbellCast = require('./doorbell-cast.js').createDoorbellCast({ homey, homeyGet, homeyRequest, log });
 
 server.listen(config.port, () => {
   log(`Homey Web Dashboard op poort ${config.port} → ${config.homeyUrl}`);
