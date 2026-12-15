@@ -8,6 +8,9 @@
 
 'use strict';
 
+const http = require('node:http');
+const crypto = require('node:crypto');
+
 const TALK_SUFFIXES = ['_spreken', '_talk'];
 
 // "rtsp://user:password@host" → "rtsp://***@host", also when the address is broken (spaces, a missing host)
@@ -15,7 +18,8 @@ function hideSecrets(text) {
   return String(text ?? '').replace(/([a-z][\w+.-]*:\/\/)[^/@\s"']*@/gi, '$1***@').replace(/([a-z][\w+.-]*:\/\/)[^"\s]*@/gi, '$1***@');
 }
 
-function createCameraStreams({ url, send, readBody, log, isSameOrigin }) {
+function createCameraStreams({ url, send, readBody, log, isSameOrigin, castKey }) {
+  const key = String(castKey || '').trim();
   const base = String(url || '').trim().replace(/\/+$/, '');
   let cache = null;
   let cacheAt = 0;
@@ -68,7 +72,50 @@ function createCameraStreams({ url, send, readBody, log, isSameOrigin }) {
     }
   }
 
-  return { handleLocal, enabled: () => Boolean(base) };
+  // ---- For a tv (Google Cast: Homey's "Cast a video"): a camera as a video address, without signing in ----
+  // /tv/<CAST_KEY>/<stream>.mp4 (a live MP4) and /tv/<CAST_KEY>/<stream>.m3u8 (HLS, with /tv/<CAST_KEY>/hls/… after
+  // it): go2rtc's own, passed through. The key in the path is the only lock, so it is long and random (.env), and the
+  // address gives a camera's picture only: no dashboards, no devices, no talking.
+  function keyMatches(given) {
+    if (key.length < 16) return false;
+    const a = Buffer.from(String(given));
+    const b = Buffer.from(key);
+    return a.length === b.length && crypto.timingSafeEqual(a, b);
+  }
+
+  function pipe(req, res, path) {
+    const upstream = http.request(`${base}${path}`, { method: 'GET', headers: { 'user-agent': 'homey-dashboard' } }, (answer) => {
+      const headers = { 'Cache-Control': 'no-store', 'Access-Control-Allow-Origin': '*' };
+      for (const name of ['content-type', 'content-length']) if (answer.headers[name]) headers[name] = answer.headers[name];
+      res.writeHead(answer.statusCode ?? 502, headers);
+      answer.pipe(res);
+    });
+    upstream.on('error', (error) => {
+      log(`Camera for a tv (go2rtc): ${hideSecrets(error.message)}`);
+      if (!res.headersSent) send(res, 502, { error: 'go2rtc' });
+      else res.destroy();
+    });
+    // the tv stops watching: stop asking go2rtc
+    res.on('close', () => upstream.destroy());
+    upstream.end();
+  }
+
+  async function handleCast(req, res, pathname, search) {
+    const match = pathname.match(/^\/tv\/([^/]+)\/(.+)$/);
+    if (!base || !match || !keyMatches(match[1]) || req.method !== 'GET') return send(res, 404, { error: 'Not found' });
+    const rest = match[2];
+    try {
+      if (rest.startsWith('hls/') && /^hls\/[\w.-]+$/.test(rest)) return pipe(req, res, `/api/${rest}${search}`);
+      const file = rest.match(/^([\w-]{1,64})\.(mp4|m3u8)$/);
+      if (!file || !(await streams()).some((s) => s.name === file[1])) return send(res, 404, { error: 'Not found' });
+      return pipe(req, res, `/api/stream.${file[2]}?src=${encodeURIComponent(file[1])}`);
+    } catch (error) {
+      log(`Camera for a tv (go2rtc): ${hideSecrets(error.message)}`);
+      return send(res, 502, { error: 'go2rtc' });
+    }
+  }
+
+  return { handleLocal, handleCast, enabled: () => Boolean(base) };
 }
 
 module.exports = { createCameraStreams };

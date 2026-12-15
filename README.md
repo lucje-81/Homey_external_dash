@@ -178,6 +178,14 @@ Beeld en geluid gaan van go2rtc rechtstreeks naar de browser op poort **8556** (
 van buitenaf alleen als je poort 8556 doorstuurt in je router. Spreken loopt via een aparte stroom (`deurbel_spreken`),
 zodat de belknop werkt zolang niemand spreekt: een Reolink-deurbel negeert zijn knop tijdens het terugpraten.
 
+### De deurbel op een tv (Google Cast)
+
+Met `CAST_KEY` in `.env` (maak er een met `openssl rand -hex 16`) is elke go2rtc-stroom ook een video-adres voor een tv
+met Google Cast, zonder aanmelden: `http://<deze pc>:8080/tv/<CAST_KEY>/deurbel.mp4` (of `.m3u8` voor HLS). Een flow
+*Als er aangebeld wordt → en de tv staat aan → Cast een video* met dat adres zet de deurbel op de tv. De sleutel is het
+enige slot: deel het adres niet, en kies een nieuwe sleutel als dat toch gebeurd is. Het adres geeft alleen het beeld
+van een camera, geen dashboards of toestellen. Via Cast loopt het beeld enkele seconden achter.
+
 ## Beveiliging
 
 - De container is gemaakt voor je **thuisnetwerk**. Zet poort 8080 niet open in je router.
