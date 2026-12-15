@@ -28,5 +28,8 @@ streams:
     - rtsp://${DOORBELL_USER}:${DOORBELL_PASSWORD}@${DOORBELL_IP}:554/Preview_01_sub#backchannel=0
   deurbel_tv:
     - ffmpeg:deurbel_sub#video=h264#audio=aac
+  # the same without sound (for a test: CAST_STREAM=deurbel_tv_beeld)
+  deurbel_tv_beeld:
+    - ffmpeg:deurbel_sub#video=h264
   deurbel_spreken:
     - rtsp://${DOORBELL_USER}:${DOORBELL_PASSWORD}@${DOORBELL_IP}:554/Preview_01_sub
