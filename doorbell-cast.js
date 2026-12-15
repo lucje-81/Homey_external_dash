@@ -20,12 +20,15 @@ function parseTvs(text) {
 function createDoorbellCast({ homey, homeyGet, log, env = process.env }) {
   const tvs = parseTvs(env.CAST_TVS);
   const key = String(env.CAST_KEY || '').trim();
-  const stream = String(env.CAST_STREAM || 'deurbel').trim();
+  // the stream for a tv: deurbel_tv in go2rtc.yaml (AAC sound, which a tv's Cast player plays)
+  const stream = String(env.CAST_STREAM || 'deurbel_tv').trim();
+  const format = String(env.CAST_FORMAT || 'mp4').trim() === 'hls' ? 'hls' : 'mp4';
   const seconds = Math.max(10, Math.min(600, Number(env.CAST_SECONDS) || 60));
   const base = String(env.CAST_MEDIA_BASE || (env.GO2RTC_HOST_IP ? `http://${env.GO2RTC_HOST_IP}:8080` : '')).replace(/\/+$/, '');
   const doorbellWanted = String(env.CAST_DOORBELL || '').trim().toLowerCase();
   const enabled = tvs.length > 0 && key.length >= 16 && base !== '' && /^[\w-]+$/.test(stream);
-  const mediaUrl = `${base}/tv/${key}/${stream}.mp4`;
+  const mediaUrl = `${base}/tv/${key}/${stream}.${format === 'hls' ? 'm3u8' : 'mp4'}`;
+  const contentType = format === 'hls' ? 'application/x-mpegURL' : 'video/mp4';
 
   const doorbells = new Set(); // uris watched
   const sessions = new Map(); // host -> { stop, timer }
@@ -73,7 +76,11 @@ function createDoorbellCast({ homey, homeyGet, log, env = process.env }) {
       if (!(await isOn(tv))) return undefined;
       sessions.set(tv.host, { stop: async () => {}, timer: null }); // taken, while it starts
       try {
-        const started = await castLive(tv.host, mediaUrl, { title: 'Deurbel' });
+        const started = await castLive(tv.host, mediaUrl, {
+          title: 'Deurbel',
+          contentType,
+          report: (text) => log(`Deurbel naar tv: ${tv.name} meldt ${text}`),
+        });
         sessions.get(tv.host).stop = started.stop;
         stopLater(tv);
         log(`Deurbel naar tv: ${why}, camera op ${tv.name}`);

@@ -152,8 +152,25 @@ function connect(host, { timeout = 10000 } = {}) {
 }
 
 // Plays `url` on the Cast device at `host`; resolves with a stop() once it plays (or fails with the reason)
-async function castLive(host, url, { title = 'Camera', contentType = 'video/mp4' } = {}) {
+async function castLive(host, url, { title = 'Camera', contentType = 'video/mp4', report = () => {} } = {}) {
   const device = await connect(host);
+  // what the player does: playing, buffering, or stopped with a reason (an error says the stream did not play)
+  let last = '';
+  device.onMessage((message) => {
+    if (message.namespace !== NS.media) return;
+    const data = message.data ?? {};
+    if (data.type === 'LOAD_FAILED' || data.type === 'LOAD_CANCELLED' || data.type === 'INVALID_REQUEST') {
+      report(`${data.type}${data.detailedErrorCode ? ` (${data.detailedErrorCode})` : ''}${data.reason ? ` ${data.reason}` : ''}`);
+      return;
+    }
+    for (const status of data.status ?? []) {
+      const text = [status.playerState, status.idleReason, status.extendedStatus?.playerState].filter(Boolean).join(' ');
+      if (text && text !== last) {
+        last = text;
+        report(text);
+      }
+    }
+  });
   try {
     const status = await device.request('receiver-0', NS.receiver, { type: 'LAUNCH', appId: DEFAULT_MEDIA_RECEIVER }, 20000);
     const app = status?.status?.applications?.find((a) => a.appId === DEFAULT_MEDIA_RECEIVER);
@@ -165,6 +182,7 @@ async function castLive(host, url, { title = 'Camera', contentType = 'video/mp4'
       currentTime: 0,
       media: { contentId: url, contentType, streamType: 'LIVE', metadata: { metadataType: 0, title } },
     }, 20000);
+    report(`aanvaard: ${loaded?.type}`);
     if (loaded?.type !== 'MEDIA_STATUS') throw new Error(loaded?.detailedErrorCode ? `${loaded.type} (${loaded.detailedErrorCode})` : loaded?.type || 'laden mislukt');
     return {
       stop: async () => {
