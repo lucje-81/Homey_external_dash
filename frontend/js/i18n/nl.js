@@ -371,6 +371,7 @@ export const NL = {
   'Sound off': 'Geluid uit',
   Talk: 'Spreken',
   Ringing: 'Aangebeld',
+  'Tap again': 'Nog eens tikken',
   Person: 'Persoon',
   Package: 'Pakje',
   Vehicle: 'Voertuig',
