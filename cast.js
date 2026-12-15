@@ -185,8 +185,7 @@ async function castLive(host, url, { title = 'Camera', contentType = 'video/mp4'
         contentType,
         streamType: 'LIVE',
         metadata: { metadataType: 0, title },
-        // go2rtc's HLS has fragmented-MP4 segments: the player must be told, else it expects MPEG-TS
-        ...(/mpegurl/i.test(contentType) ? { hlsSegmentFormat: 'fmp4', hlsVideoSegmentFormat: 'fmp4' } : {}),
+        // go2rtc's HLS has MPEG-TS segments (its default), which is also what the player expects without a hint
       },
     }, 20000);
     report(`aanvaard: ${loaded?.type}`);

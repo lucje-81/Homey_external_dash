@@ -107,12 +107,14 @@ function createCameraStreams({ url, send, readBody, log, isSameOrigin, castKey }
     upstream.end();
   }
 
+  let segmentsLogged = 0;
   async function handleCast(req, res, pathname, search) {
     const match = pathname.match(/^\/tv\/([^/]+)\/(.+)$/);
     const ok = base && match && keyMatches(match[1]);
     const rest = match?.[2] ?? '';
     // every request of a tv, without the key: what a Cast player asks is the first thing to know when it fails
-    if (!rest.startsWith('hls/') || rest.startsWith('hls/playlist')) {
+    if (rest.startsWith('hls/playlist') || !rest.startsWith('hls/') || (rest.startsWith('hls/') && segmentsLogged++ < 3)) {
+      if (!rest.startsWith('hls/')) segmentsLogged = 0;
       log(`Camera voor een tv: ${req.method} ${ok ? rest : '(verkeerde sleutel)'}${req.headers.range ? ` ${req.headers.range}` : ''} van ${req.socket.remoteAddress?.replace('::ffff:', '') ?? '?'} (${String(req.headers['user-agent'] ?? '?').slice(0, 70)})`);
     }
     if (!ok) return send(res, 404, { error: 'Not found' });
