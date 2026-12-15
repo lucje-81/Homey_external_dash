@@ -88,6 +88,12 @@ function createCameraStreams({ url, send, readBody, log, isSameOrigin, castKey }
     let bytes = 0;
     const upstream = http.request(`${base}${path}`, { method: 'GET', headers: { 'user-agent': 'homey-dashboard' } }, (answer) => {
       answer.on('data', (chunk) => { bytes += chunk.length; });
+      // go2rtc's reason when it cannot (ffmpeg failing …), into the log
+      if ((answer.statusCode ?? 500) >= 400) {
+        let text = '';
+        answer.on('data', (chunk) => { if (text.length < 500) text += chunk.toString('utf8'); });
+        answer.on('end', () => log(`Camera voor een tv: go2rtc zegt: ${hideSecrets(text.trim()).slice(0, 400)}`));
+      }
       if (!path.startsWith('/api/hls/')) log(`Camera voor een tv: ${req.headers['user-agent']?.slice(0, 60) ?? '?'} haalt ${path.split('?')[0].replace('/api/', '')} (${answer.statusCode}, ${answer.headers['content-type'] ?? '?'})`);
       const headers = { 'Cache-Control': 'no-store', 'Access-Control-Allow-Origin': '*', 'Access-Control-Expose-Headers': 'Content-Type, Content-Length' };
       for (const name of ['content-type', 'content-length']) if (answer.headers[name]) headers[name] = answer.headers[name];
