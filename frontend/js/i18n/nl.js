@@ -370,6 +370,8 @@ export const NL = {
   'Sound on': 'Geluid aan',
   'Sound off': 'Geluid uit',
   Talk: 'Spreken',
+  'Talking works only over https': 'Spreken werkt alleen via https (het adres met homeydash…)',
+  'This browser has no microphone': 'Deze browser heeft geen microfoon',
   'Stop talking': 'Stoppen met spreken',
   Talking: 'Aan het spreken',
   'The camera does not take sound back': 'De camera neemt geen geluid terug',
