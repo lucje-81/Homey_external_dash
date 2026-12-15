@@ -17,7 +17,7 @@ function parseTvs(text) {
   }).filter((tv) => tv && tv.name && /^[\w.:-]+$/.test(tv.host));
 }
 
-function createDoorbellCast({ homey, homeyGet, log, env = process.env }) {
+function createDoorbellCast({ homey, homeyGet, homeyRequest, log, env = process.env }) {
   const tvs = parseTvs(env.CAST_TVS);
   const key = String(env.CAST_KEY || '').trim();
   // the stream for a tv: deurbel_tv in go2rtc.yaml (AAC sound, which a tv's Cast player plays)
@@ -53,10 +53,37 @@ function createDoorbellCast({ homey, homeyGet, log, env = process.env }) {
     log(`Deurbel naar tv: ${found.map((d) => d.name).join(', ') || 'geen deurbel gevonden'} → ${tvs.map((tv) => `${tv.name} (${tv.host})`).join(', ')}`);
   }
 
-  async function isOn(tv) {
-    if (!tv.id) return false;
+  // Whether the TV is on, and what it shows (an LG reports its app as speaker_track: "VRT MAX", "Netflix" …)
+  async function tvState(tv) {
+    if (!tv.id) return { on: false };
     const device = await homeyGet(`/api/manager/devices/device/${tv.id}`).catch(() => null);
-    return device?.capabilitiesObj?.onoff?.value === true;
+    return { on: device?.capabilitiesObj?.onoff?.value === true, showing: String(device?.capabilitiesObj?.speaker_track?.value ?? '').trim() };
+  }
+
+  // After the doorbell: back to what the TV showed (stopping a cast leaves an LG on its home screen). The TV's own
+  // Flow cards in Homey: its app ("Start …") or its input ("TV-ingang …"), the one whose name matches what it showed.
+  const enc = encodeURIComponent;
+  async function restore(tv, showing) {
+    if (!showing || !homeyRequest) return;
+    const uri = `homey:device:${tv.id}`;
+    const cards = Object.values((await homeyGet('/api/manager/flow/flowcardaction').catch(() => null)) ?? {})
+      .filter((card) => card.ownerUri === uri && (card.args ?? []).filter((a) => a.type !== 'device').length === 1)
+      .filter((card) => (card.args ?? []).some((a) => a.type === 'autocomplete'));
+    const wanted = showing.toLowerCase();
+    // apps first, then inputs
+    cards.sort((a, b) => Number(/input|source/i.test(a.id)) - Number(/input|source/i.test(b.id)));
+    for (const card of cards) {
+      const arg = card.args.find((a) => a.type === 'autocomplete').name;
+      const items = await homeyGet(`/api/manager/flow/flowcardaction/${enc(uri)}/${enc(card.id)}/autocomplete?name=${enc(arg)}&query=${enc(showing)}`).catch(() => null);
+      const list = Array.isArray(items) ? items : [];
+      const item = list.find((i) => String(i?.name ?? '').trim().toLowerCase() === wanted)
+        ?? list.find((i) => String(i?.name ?? '').toLowerCase().startsWith(wanted));
+      if (!item) continue;
+      await homeyRequest('POST', `/api/manager/flow/flowcardaction/${enc(uri)}/${enc(card.id)}/run`, { args: { [arg]: item } });
+      log(`Deurbel naar tv: ${tv.name} terug naar ${item.name}`);
+      return;
+    }
+    log(`Deurbel naar tv: ${tv.name} toonde "${showing}", niet teruggevonden bij zijn apps of ingangen`);
   }
 
   function stopLater(tv) {
@@ -66,6 +93,8 @@ function createDoorbellCast({ homey, homeyGet, log, env = process.env }) {
       sessions.delete(tv.host);
       await session.stop();
       log(`Deurbel naar tv: ${tv.name} weer vrij`);
+      // the TV needs a moment to leave the cast
+      setTimeout(() => restore(tv, session.showing).catch((error) => log(`Deurbel naar tv: terugzetten lukte niet: ${error.message}`)), 2500);
     }, seconds * 1000);
   }
 
@@ -73,8 +102,10 @@ function createDoorbellCast({ homey, homeyGet, log, env = process.env }) {
   async function ring(why = 'aangebeld') {
     await Promise.all(tvs.map(async (tv) => {
       if (sessions.has(tv.host)) return stopLater(tv);
-      if (!(await isOn(tv))) return undefined;
-      sessions.set(tv.host, { stop: async () => {}, timer: null }); // taken, while it starts
+      const state = await tvState(tv);
+      if (!state.on) return undefined;
+      sessions.set(tv.host, { stop: async () => {}, timer: null, showing: state.showing }); // taken, while it starts
+      if (state.showing) log(`Deurbel naar tv: ${tv.name} toont nu "${state.showing}"`);
       try {
         const started = await castLive(tv.host, mediaUrl, {
           title: 'Deurbel',
