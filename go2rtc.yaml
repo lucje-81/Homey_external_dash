@@ -24,16 +24,17 @@ streams:
     - ffmpeg:deurbel#audio=opus
   # for a tv (Google Cast): a tv's Cast player refuses the camera's stream as it comes (LOAD_FAILED, also as HLS and
   # from the sub stream), so ffmpeg makes it anew: plain H.264 and AAC.
-  # From the main stream, made 1280 wide in its own proportions, an even height (scale=-2:1080; H.264 refuses an odd one) (the full size is too big for a tv's Cast player); ffmpeg works only while a tv
+  # From the main stream, made 1080 high in its own proportions (scale=-2:1080, an even width for H.264: a tv's decoder
+  # takes up to 1080p, Cast error 104 above it), a full frame every second (the tv's player starts sooner); ffmpeg works only while a tv
   # watches. Use deurbel_sub instead of deurbel_main for less work and a smaller picture.
   deurbel_main:
     - rtsp://${DOORBELL_USER}:${DOORBELL_PASSWORD}@${DOORBELL_IP}:554/Preview_01_main#backchannel=0
   deurbel_sub:
     - rtsp://${DOORBELL_USER}:${DOORBELL_PASSWORD}@${DOORBELL_IP}:554/Preview_01_sub#backchannel=0
   deurbel_tv:
-    - ffmpeg:deurbel_main#video=h264#audio=aac#raw=-vf scale=-2:1080
+    - ffmpeg:deurbel_main#video=h264#audio=aac#raw=-vf scale=-2:1080 -force_key_frames expr:gte(t,n_forced*1)
   # the same without sound (for a test: CAST_STREAM=deurbel_tv_beeld)
   deurbel_tv_beeld:
-    - ffmpeg:deurbel_main#video=h264#raw=-vf scale=-2:1080
+    - ffmpeg:deurbel_main#video=h264#raw=-vf scale=-2:1080 -force_key_frames expr:gte(t,n_forced*1)
   deurbel_spreken:
     - rtsp://${DOORBELL_USER}:${DOORBELL_PASSWORD}@${DOORBELL_IP}:554/Preview_01_sub
