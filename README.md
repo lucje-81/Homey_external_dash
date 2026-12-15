@@ -186,6 +186,11 @@ met Google Cast, zonder aanmelden: `http://<deze pc>:8080/tv/<CAST_KEY>/deurbel.
 enige slot: deel het adres niet, en kies een nieuwe sleutel als dat toch gebeurd is. Het adres geeft alleen het beeld
 van een camera, geen dashboards of toestellen. Via Cast loopt het beeld enkele seconden achter.
 
+Automatisch: met `CAST_TVS` in `.env` (zie `.env.example`) zet de server zelf, zodra er aangebeld wordt, de deurbel op
+elke tv die op dat moment aanstaat, en haalt hem er na `CAST_SECONDS` (60) weer af. Een tv die uit staat, blijft uit.
+Daarvoor is geen flow nodig, en ook de Chromecast-app van Homey niet (die verbindt met de Cast van een LG-tv niet
+altijd stabiel). Testen zonder aan te bellen: open aangemeld `/local/doorbell-cast/test`.
+
 ## Beveiliging
 
 - De container is gemaakt voor je **thuisnetwerk**. Zet poort 8080 niet open in je router.

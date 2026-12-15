@@ -1049,6 +1049,13 @@ async function handle(req, res) {
     if (!isAuthenticated(req)) return send(res, 401, { error: 'Niet aangemeld' });
     return radio.handleLocal(req, res, pathname);
   }
+  // a test of the doorbell on the TVs (as if it rang), for a signed-in browser
+  if (pathname === '/local/doorbell-cast/test') {
+    if (!isAuthenticated(req)) return send(res, 401, { error: 'Niet aangemeld' });
+    if (!doorbellCast.enabled()) return send(res, 200, { ok: false, error: 'Niet ingesteld (CAST_TVS, CAST_KEY)' });
+    doorbellCast.ring('test').catch(() => {});
+    return send(res, 200, { ok: true, message: 'De deurbel gaat naar de tv\'s die aanstaan; zie het logboek' });
+  }
   if (pathname === '/local/camera-streams' || pathname.startsWith('/local/camera-streams/')) {
     if (!isAuthenticated(req)) return send(res, 401, { error: 'Niet aangemeld' });
     return cameraStreams.handleLocal(req, res, pathname);
@@ -1144,11 +1151,15 @@ homey.on('down', () => {
 
 // ---------------------------------------------------------------------------------------------------------------
 
+// The doorbell's camera on the TVs that are on, when it rings (doorbell-cast.js, cast.js)
+const doorbellCast = require('./doorbell-cast.js').createDoorbellCast({ homey, homeyGet, log });
+
 server.listen(config.port, () => {
   log(`Homey Web Dashboard op poort ${config.port} → ${config.homeyUrl}`);
   if (!config.password) log('Let op: geen DASHBOARD_PASSWORD ingesteld; iedereen op je netwerk kan het dashboard openen en bedienen.');
   log(`Flow-sleutel (voor /flow/...): ${flowKey}`);
   homey.start();
+  doorbellCast.start();
 });
 
 for (const signal of ['SIGINT', 'SIGTERM']) {
