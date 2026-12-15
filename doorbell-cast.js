@@ -22,8 +22,8 @@ function createDoorbellCast({ homey, homeyGet, homeyRequest, log, env = process.
   const key = String(env.CAST_KEY || '').trim();
   // the stream for a tv: deurbel_tv in go2rtc.yaml (AAC sound, which a tv's Cast player plays)
   const stream = String(env.CAST_STREAM || 'deurbel_tv').trim();
-  // HLS: a live MP4 that never ends makes a tv's Cast player stop after a second (IDLE ERROR)
-  const format = String(env.CAST_FORMAT || 'hls').trim() === 'mp4' ? 'mp4' : 'hls';
+  // MP4: with the re-made stream (deurbel_tv) an LG's Cast player plays a live MP4; its HLS fails (LOAD_FAILED)
+  const format = String(env.CAST_FORMAT || 'mp4').trim() === 'hls' ? 'hls' : 'mp4';
   const seconds = Math.max(10, Math.min(600, Number(env.CAST_SECONDS) || 60));
   const base = String(env.CAST_MEDIA_BASE || (env.GO2RTC_HOST_IP ? `http://${env.GO2RTC_HOST_IP}:8080` : '')).replace(/\/+$/, '');
   const doorbellWanted = String(env.CAST_DOORBELL || '').trim().toLowerCase();
