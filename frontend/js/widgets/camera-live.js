@@ -332,6 +332,8 @@ export function mountCameraLive({ body, widget }) {
     showMic('off');
   };
   mic.addEventListener('click', async () => {
+    // no microphone in this page (not https, or a browser without one): say why instead
+    if (!canTalk()) return showMic('off', window.isSecureContext ? t('This browser has no microphone') : t('Talking works only over https'));
     if (talk) return stopTalking();
     if (mic.classList.contains('is-busy')) return undefined;
     showMic('busy');
@@ -354,7 +356,8 @@ export function mountCameraLive({ body, widget }) {
     }
     return undefined;
   });
-  if (canTalk()) controls.append(mic);
+  if (!canTalk()) mic.classList.add('is-unavailable');
+  controls.append(mic);
   const onHidden = () => document.visibilityState === 'hidden' && talk && stopTalking();
   document.addEventListener('visibilitychange', onHidden);
   frame.append(player, overlay, controls, fullscreen);

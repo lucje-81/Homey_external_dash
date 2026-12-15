@@ -490,6 +490,7 @@ dialog.timeline-dialog::backdrop { background: rgb(0 0 0 / 0.5); }
 .camera-button svg { width: 22px; height: 22px; }
 .camera-button.is-on { background: #ffffff; color: #1c1d21; }
 .camera-mic.is-on { background: #ff3b30; color: #ffffff; box-shadow: 0 0 0 0 rgb(255 59 48 / 0.6); animation: talk-pulse 1.6s ease-out infinite; }
+.camera-mic.is-unavailable { opacity: .4; }
 .camera-mic.is-busy { opacity: .6; animation: talk-wait 1s ease-in-out infinite; }
 @keyframes talk-pulse { 0% { box-shadow: 0 0 0 0 rgb(255 59 48 / 0.6); } 100% { box-shadow: 0 0 0 14px rgb(255 59 48 / 0); } }
 @keyframes talk-wait { 50% { opacity: .3; } }
