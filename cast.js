@@ -180,7 +180,14 @@ async function castLive(host, url, { title = 'Camera', contentType = 'video/mp4'
       type: 'LOAD',
       autoplay: true,
       currentTime: 0,
-      media: { contentId: url, contentType, streamType: 'LIVE', metadata: { metadataType: 0, title } },
+      media: {
+        contentId: url,
+        contentType,
+        streamType: 'LIVE',
+        metadata: { metadataType: 0, title },
+        // go2rtc's HLS has fragmented-MP4 segments: the player must be told, else it expects MPEG-TS
+        ...(/mpegurl/i.test(contentType) ? { hlsSegmentFormat: 'fmp4', hlsVideoSegmentFormat: 'fmp4' } : {}),
+      },
     }, 20000);
     report(`aanvaard: ${loaded?.type}`);
     if (loaded?.type !== 'MEDIA_STATUS') throw new Error(loaded?.detailedErrorCode ? `${loaded.type} (${loaded.detailedErrorCode})` : loaded?.type || 'laden mislukt');
