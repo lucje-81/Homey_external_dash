@@ -507,6 +507,19 @@ dialog.timeline-dialog::backdrop { background: rgb(0 0 0 / 0.5); }
 .camera-detection.is-on.is-vehicle { background: #7b5cff; }
 .camera-detection.is-on.is-pet { background: #e0861d; }
 .camera-detection.is-on.is-motion { background: rgb(255 255 255 / 0.3); }
+/* the camera's settings: a panel over the picture (the widget keeps its height), scrolling when it is long */
+.camera-settings { position: absolute; inset: 0; z-index: 3; display: flex; flex-direction: column; background: rgb(18 19 24 / 0.9); color: #ffffff; backdrop-filter: blur(6px); }
+.camera-settings-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 12px 6px 18px; font-size: 16px; font-weight: 700; }
+.camera-settings-close { display: grid; place-items: center; width: 34px; height: 34px; padding: 0; border: 0; border-radius: 50%; background: rgb(255 255 255 / 0.14); color: inherit; cursor: pointer; }
+.camera-settings-close svg { width: 16px; height: 16px; }
+.camera-settings-list { flex: 1; overflow-y: auto; padding: 4px 18px 16px; display: flex; flex-direction: column; gap: 12px; }
+.camera-setting-title { display: block; margin-bottom: 6px; font-size: 13px; opacity: .75; }
+.camera-setting-choices { display: flex; flex-wrap: wrap; gap: 6px; }
+.camera-choice { padding: 7px 12px; border: 0; border-radius: 16px; background: rgb(255 255 255 / 0.12); color: inherit; font: inherit; font-size: 14px; cursor: pointer; }
+.camera-choice.is-on { background: #ffffff; color: #1c1d21; font-weight: 600; }
+.camera-choice.is-alarm.is-on, .camera-choice.is-confirm { background: #ff3b30; color: #ffffff; }
+.camera-gear.is-on { background: #ffffff; color: #1c1d21; }
+.camera-overlay:has(+ .camera-controls .camera-gear) { padding-right: 242px; }
 .camera-overlay:has(+ .camera-controls) { padding-right: 130px; }
 .camera-live:fullscreen video, .camera-live:-webkit-full-screen video { width: 100%; height: 100%; aspect-ratio: auto; object-fit: contain; }
 .energy-prices .prices-now { font-size: 28px; font-weight: 700; font-variant-numeric: tabular-nums; }

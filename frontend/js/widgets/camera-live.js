@@ -10,9 +10,9 @@
 // already live (a highlight's copy, when this screen's dashboard has the camera too) plays at once instead of standing
 // still on the snapshot.
 
-import { findDevice, watchDevice } from '../devices.js';
+import { findDevice, setCapability, watchDevice } from '../devices.js';
 import { el, note } from '../dom.js';
-import { COLLAPSE_ICON, EXPAND_ICON } from '../icons.js';
+import { CLOSE_ICON, COLLAPSE_ICON, EXPAND_ICON } from '../icons.js';
 import { t } from '../i18n.js';
 import { state } from '../state.js';
 import { applyCameraLayout, widgetLayout } from '../widget-layout.js';
@@ -259,6 +259,71 @@ function detectionsRow(device) {
   return { row, draw, any: shown.length > 0 };
 }
 
+// The camera's own settings in Homey (a doorbell: its lights, night mode, chime volume, privacy, siren …): every
+// capability it lets you set, a choice or an on/off, in a panel over the picture (so the widget keeps its height).
+// The titles and choices are the device's own, as Homey gives them.
+const SETTINGS_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>';
+
+function settingsOf(device) {
+  return Object.values(device.capabilitiesObj ?? {})
+    .filter((c) => c.setable === true && ((c.type === 'enum' && c.values?.length) || c.type === 'boolean'))
+    .filter((c) => !c.id.startsWith('button.'));
+}
+
+function settingsPanel(device, close) {
+  const panel = el('div', 'camera-settings');
+  const head = el('div', 'camera-settings-head');
+  head.append(el('span', '', device.name));
+  const shut = el('button', 'camera-settings-close');
+  shut.type = 'button';
+  shut.innerHTML = CLOSE_ICON;
+  shut.setAttribute('aria-label', t('Close'));
+  shut.addEventListener('click', close);
+  head.append(shut);
+  const list = el('div', 'camera-settings-list');
+  panel.append(head, list);
+  let arming = null; // an alarm/siren needs a second tap to turn on
+  const draw = () => {
+    list.replaceChildren(...settingsOf(device).map((capability) => {
+      const row = el('div', 'camera-setting');
+      row.append(el('span', 'camera-setting-title', capability.title ?? capability.id));
+      const choices = el('div', 'camera-setting-choices');
+      const set = (value) => setCapability(device, capability.id, value, draw);
+      if (capability.type === 'enum') {
+        for (const option of capability.values) {
+          const b = el('button', `camera-choice${capability.value === option.id ? ' is-on' : ''}`, option.title ?? option.id);
+          b.type = 'button';
+          b.addEventListener('click', () => capability.value !== option.id && set(option.id));
+          choices.append(b);
+        }
+      } else {
+        const alarm = /alarm|siren/i.test(capability.id);
+        for (const [value, label] of [[false, 'Off'], [true, 'On']]) {
+          const confirming = alarm && value === true && arming === capability.id;
+          const b = el('button', `camera-choice${capability.value === value ? ' is-on' : ''}${alarm && value ? ' is-alarm' : ''}${confirming ? ' is-confirm' : ''}`, confirming ? t('Tap again') : t(label));
+          b.type = 'button';
+          b.addEventListener('click', () => {
+            if (capability.value === value) return;
+            // turning a siren on: a second tap within a few seconds
+            if (alarm && value === true && arming !== capability.id) {
+              arming = capability.id;
+              setTimeout(() => { if (arming === capability.id) { arming = null; draw(); } }, 4000);
+              return draw();
+            }
+            arming = null;
+            return set(value);
+          });
+          choices.append(b);
+        }
+      }
+      row.append(choices);
+      return row;
+    }));
+  };
+  draw();
+  return { panel, draw };
+}
+
 export function mountCameraLive({ body, widget }) {
   const device = findDevice(body, widget.data?.deviceId);
   if (device == null) return;
@@ -389,8 +454,33 @@ export function mountCameraLive({ body, widget }) {
   document.addEventListener('visibilitychange', onHidden);
   // person, package, animal … recognised by the camera: on the picture, lit while Homey says so
   const detections = detectionsRow(device);
-  const stopWatching = detections.any ? watchDevice(device, (id) => DETECTIONS.some(([d]) => d === id) && detections.draw()) : null;
   if (detections.any) frame.append(detections.row);
+  // the camera's settings (lights, night mode, chime, privacy, siren …): a button, and a panel over the picture
+  let settings = null;
+  if (settingsOf(device).length > 0) {
+    const gear = el('button', 'camera-button camera-gear');
+    gear.type = 'button';
+    gear.innerHTML = SETTINGS_ICON;
+    gear.setAttribute('aria-label', t('Settings'));
+    gear.title = t('Settings');
+    const close = () => {
+      settings?.panel.remove();
+      settings = null;
+      gear.classList.remove('is-on');
+    };
+    gear.addEventListener('click', () => {
+      if (settings) return close();
+      settings = settingsPanel(device, close);
+      frame.append(settings.panel);
+      gear.classList.add('is-on');
+      return undefined;
+    });
+    controls.prepend(gear);
+  }
+  const stopWatching = detections.any || settings !== undefined ? watchDevice(device, (id) => {
+    if (DETECTIONS.some(([d]) => d === id)) detections.draw();
+    settings?.draw();
+  }) : null;
   frame.append(player, overlay, controls, fullscreen);
   body.append(frame);
   const onShape = applyCameraLayout(widget.id, frame, player, { live: true });
