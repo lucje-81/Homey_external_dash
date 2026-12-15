@@ -89,7 +89,7 @@ function createCameraStreams({ url, send, readBody, log, isSameOrigin, castKey }
     const upstream = http.request(`${base}${path}`, { method: 'GET', headers: { 'user-agent': 'homey-dashboard' } }, (answer) => {
       answer.on('data', (chunk) => { bytes += chunk.length; });
       if (!path.startsWith('/api/hls/')) log(`Camera voor een tv: ${req.headers['user-agent']?.slice(0, 60) ?? '?'} haalt ${path.split('?')[0].replace('/api/', '')} (${answer.statusCode}, ${answer.headers['content-type'] ?? '?'})`);
-      const headers = { 'Cache-Control': 'no-store', 'Access-Control-Allow-Origin': '*' };
+      const headers = { 'Cache-Control': 'no-store', 'Access-Control-Allow-Origin': '*', 'Access-Control-Expose-Headers': 'Content-Type, Content-Length' };
       for (const name of ['content-type', 'content-length']) if (answer.headers[name]) headers[name] = answer.headers[name];
       res.writeHead(answer.statusCode ?? 502, headers);
       answer.pipe(res);
@@ -109,8 +109,30 @@ function createCameraStreams({ url, send, readBody, log, isSameOrigin, castKey }
 
   async function handleCast(req, res, pathname, search) {
     const match = pathname.match(/^\/tv\/([^/]+)\/(.+)$/);
-    if (!base || !match || !keyMatches(match[1]) || req.method !== 'GET') return send(res, 404, { error: 'Not found' });
-    const rest = match[2];
+    const ok = base && match && keyMatches(match[1]);
+    const rest = match?.[2] ?? '';
+    // every request of a tv, without the key: what a Cast player asks is the first thing to know when it fails
+    if (!rest.startsWith('hls/')) {
+      log(`Camera voor een tv: ${req.method} ${ok ? rest : '(verkeerde sleutel)'}${req.headers.range ? ` ${req.headers.range}` : ''} van ${req.socket.remoteAddress?.replace('::ffff:', '') ?? '?'} (${String(req.headers['user-agent'] ?? '?').slice(0, 70)})`);
+    }
+    if (!ok) return send(res, 404, { error: 'Not found' });
+    const cors = {
+      'Access-Control-Allow-Origin': '*',
+      'Access-Control-Allow-Methods': 'GET, HEAD, OPTIONS',
+      'Access-Control-Allow-Headers': '*',
+      'Access-Control-Expose-Headers': 'Content-Type, Content-Length',
+    };
+    // a player checks first: CORS (OPTIONS) and the type (HEAD), answered without starting the camera
+    if (req.method === 'OPTIONS') {
+      res.writeHead(204, cors);
+      return res.end();
+    }
+    if (req.method === 'HEAD') {
+      const type = rest.endsWith('.m3u8') ? 'application/vnd.apple.mpegurl' : rest.endsWith('.mp4') ? 'video/mp4' : 'application/octet-stream';
+      res.writeHead(200, { ...cors, 'Content-Type': type, 'Cache-Control': 'no-store' });
+      return res.end();
+    }
+    if (req.method !== 'GET') return send(res, 404, { error: 'Not found' });
     try {
       if (rest.startsWith('hls/') && /^hls\/[\w.-]+$/.test(rest)) return pipe(req, res, `/api/${rest}${search}`);
       const file = rest.match(/^([\w-]{1,64})\.(mp4|m3u8)$/);
