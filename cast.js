@@ -159,12 +159,14 @@ async function castLive(host, url, { title = 'Camera', contentType = 'video/mp4'
   device.onMessage((message) => {
     if (message.namespace !== NS.media) return;
     const data = message.data ?? {};
-    if (data.type === 'LOAD_FAILED' || data.type === 'LOAD_CANCELLED' || data.type === 'INVALID_REQUEST') {
-      report(`${data.type}${data.detailedErrorCode ? ` (${data.detailedErrorCode})` : ''}${data.reason ? ` ${data.reason}` : ''}`);
+    if (data.type === 'LOAD_FAILED' || data.type === 'LOAD_CANCELLED' || data.type === 'INVALID_REQUEST' || data.type === 'ERROR') {
+      // all it says, for finding out why a stream does not play
+      report(JSON.stringify(data).slice(0, 300));
       return;
     }
     for (const status of data.status ?? []) {
-      const text = [status.playerState, status.idleReason, status.extendedStatus?.playerState].filter(Boolean).join(' ');
+      const video = status.media?.tracks?.find((t) => t.type === 'VIDEO');
+      const text = [status.playerState, status.idleReason, status.extendedStatus?.playerState, video ? `${video.name ?? ''} ${video.trackContentType ?? ''}`.trim() : ''].filter(Boolean).join(' ');
       if (text && text !== last) {
         last = text;
         report(text);

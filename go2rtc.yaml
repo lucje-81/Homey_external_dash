@@ -22,8 +22,9 @@ streams:
   deurbel:
     - rtsp://${DOORBELL_USER}:${DOORBELL_PASSWORD}@${DOORBELL_IP}:554/Preview_01_main#backchannel=0
     - ffmpeg:deurbel#audio=opus
-  # for a tv (Google Cast): the camera's own AAC sound (a tv's Cast player plays no opus)
+  # for a tv (Google Cast): the camera's own AAC sound (a tv's Cast player plays no opus), and the sub stream: a tv's
+  # hardware decoder refuses the main stream's 2560×1920 (it plays a second, then IDLE ERROR)
   deurbel_tv:
-    - rtsp://${DOORBELL_USER}:${DOORBELL_PASSWORD}@${DOORBELL_IP}:554/Preview_01_main#backchannel=0
+    - rtsp://${DOORBELL_USER}:${DOORBELL_PASSWORD}@${DOORBELL_IP}:554/Preview_01_sub#backchannel=0
   deurbel_spreken:
     - rtsp://${DOORBELL_USER}:${DOORBELL_PASSWORD}@${DOORBELL_IP}:554/Preview_01_sub
