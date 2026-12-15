@@ -84,7 +84,11 @@ function createCameraStreams({ url, send, readBody, log, isSameOrigin, castKey }
   }
 
   function pipe(req, res, path) {
+    const started = Date.now();
+    let bytes = 0;
     const upstream = http.request(`${base}${path}`, { method: 'GET', headers: { 'user-agent': 'homey-dashboard' } }, (answer) => {
+      answer.on('data', (chunk) => { bytes += chunk.length; });
+      if (!path.startsWith('/api/hls/')) log(`Camera voor een tv: ${req.headers['user-agent']?.slice(0, 60) ?? '?'} haalt ${path.split('?')[0].replace('/api/', '')} (${answer.statusCode}, ${answer.headers['content-type'] ?? '?'})`);
       const headers = { 'Cache-Control': 'no-store', 'Access-Control-Allow-Origin': '*' };
       for (const name of ['content-type', 'content-length']) if (answer.headers[name]) headers[name] = answer.headers[name];
       res.writeHead(answer.statusCode ?? 502, headers);
@@ -96,7 +100,10 @@ function createCameraStreams({ url, send, readBody, log, isSameOrigin, castKey }
       else res.destroy();
     });
     // the tv stops watching: stop asking go2rtc
-    res.on('close', () => upstream.destroy());
+    res.on('close', () => {
+      upstream.destroy();
+      if (!path.startsWith('/api/hls/')) log(`Camera voor een tv: gestopt na ${Math.round((Date.now() - started) / 1000)} s, ${Math.round(bytes / 1024)} kB`);
+    });
     upstream.end();
   }
 
