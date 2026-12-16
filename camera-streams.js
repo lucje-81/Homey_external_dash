@@ -160,11 +160,14 @@ function createCameraStreams({ url, send, readBody, log, isSameOrigin, castKey, 
         if (!stream) return send(res, 404, { error: 'Not found' });
         const body = JSON.parse(await readBody(req, 64 * 1024));
         if (typeof body?.offer !== 'string' || !body.offer.startsWith('v=')) return send(res, 400, { error: 'Geen offer' });
-        const answer = await api(`/api/webrtc?src=${encodeURIComponent(stream.name)}`, {
+        // talking from the TV (a USB microphone on it): the stream for talking, with the camera's backchannel
+        const src = body.talk === true ? stream.talk : stream.name;
+        const answer = await api(`/api/webrtc?src=${encodeURIComponent(src)}`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ type: 'offer', sdp: body.offer }),
         });
+        if (body.talk === true) log('Camera voor een tv: er wordt gesproken vanaf de tv');
         return send(res, 200, { answerSdp: answer?.sdp ?? '' });
       } catch (error) {
         log(`Camera voor een tv (go2rtc): ${hideSecrets(error.message)}`);
