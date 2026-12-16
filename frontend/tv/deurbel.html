@@ -39,6 +39,19 @@
           hint.style.display = 'block';
         });
       }
+      // which microphones this TV's browser offers a page (for talking back from the TV, later): told to the server's log
+      (function () {
+        var info = { ua: navigator.userAgent, secure: window.isSecureContext === true, media: !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia), inputs: [] };
+        var send = function () {
+          fetch('/tv/' + encodeURIComponent(key) + '/info', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(info) }).catch(function () {});
+        };
+        if (navigator.mediaDevices && navigator.mediaDevices.enumerateDevices) {
+          navigator.mediaDevices.enumerateDevices().then(function (list) {
+            info.inputs = list.filter(function (d) { return d.kind === 'audioinput'; }).map(function (d) { return d.label || 'microfoon'; });
+            send();
+          }, send);
+        } else send();
+      })();
       document.addEventListener('keydown', sound);
       document.addEventListener('click', sound);
       var pc = new RTCPeerConnection();

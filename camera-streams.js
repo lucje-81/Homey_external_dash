@@ -147,6 +147,12 @@ function createCameraStreams({ url, send, readBody, log, isSameOrigin, castKey, 
       res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer' });
       return res.end(page);
     }
+    // what the TV's browser can do (microphones), from the doorbell page: into the log only
+    if (rest === 'info' && req.method === 'POST') {
+      const info = JSON.parse(await readBody(req, 8 * 1024).catch(() => '{}') || '{}');
+      log(`Camera voor een tv: browser van de tv: https ${info.secure ? 'ja' : 'nee'}, microfoon-toegang ${info.media ? 'ja' : 'nee'}, microfoons: ${Array.isArray(info.inputs) && info.inputs.length ? info.inputs.slice(0, 5).map(String).join(', ').slice(0, 200) : 'geen'}`);
+      return send(res, 200, { ok: true });
+    }
     const offer = rest.match(/^([\w-]{1,64})\/offer$/);
     if (offer && req.method === 'POST') {
       try {
