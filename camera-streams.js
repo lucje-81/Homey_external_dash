@@ -18,7 +18,7 @@ function hideSecrets(text) {
   return String(text ?? '').replace(/([a-z][\w+.-]*:\/\/)[^/@\s"']*@/gi, '$1***@').replace(/([a-z][\w+.-]*:\/\/)[^"\s]*@/gi, '$1***@');
 }
 
-function createCameraStreams({ url, send, readBody, log, isSameOrigin, castKey }) {
+function createCameraStreams({ url, send, readBody, log, isSameOrigin, castKey, publicDir }) {
   const key = String(castKey || '').trim();
   const base = String(url || '').trim().replace(/\/+$/, '');
   let cache = null;
@@ -139,6 +139,31 @@ function createCameraStreams({ url, send, readBody, log, isSameOrigin, castKey }
       const type = rest.endsWith('.m3u8') ? 'application/vnd.apple.mpegurl' : rest.endsWith('.mp4') ? 'video/mp4' : 'application/octet-stream';
       res.writeHead(200, { ...cors, 'Content-Type': type, 'Cache-Control': 'no-store' });
       return res.end();
+    }
+    // the doorbell page for a TV's own browser (lg-tv.js opens it) and its WebRTC offer, to watch only
+    if (rest === 'deurbel.html' && req.method === 'GET') {
+      const page = await require('node:fs/promises').readFile(require('node:path').join(publicDir, 'tv', 'deurbel.html')).catch(() => null);
+      if (!page) return send(res, 404, { error: 'Not found' });
+      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer' });
+      return res.end(page);
+    }
+    const offer = rest.match(/^([\w-]{1,64})\/offer$/);
+    if (offer && req.method === 'POST') {
+      try {
+        const stream = (await streams()).find((s) => s.name === offer[1]);
+        if (!stream) return send(res, 404, { error: 'Not found' });
+        const body = JSON.parse(await readBody(req, 64 * 1024));
+        if (typeof body?.offer !== 'string' || !body.offer.startsWith('v=')) return send(res, 400, { error: 'Geen offer' });
+        const answer = await api(`/api/webrtc?src=${encodeURIComponent(stream.name)}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ type: 'offer', sdp: body.offer }),
+        });
+        return send(res, 200, { answerSdp: answer?.sdp ?? '' });
+      } catch (error) {
+        log(`Camera voor een tv (go2rtc): ${hideSecrets(error.message)}`);
+        return send(res, 502, { error: 'go2rtc' });
+      }
     }
     if (req.method !== 'GET') return send(res, 404, { error: 'Not found' });
     try {

@@ -9,6 +9,9 @@
 'use strict';
 
 const { castLive } = require('./cast.js');
+const { withTv } = require('./lg-tv.js');
+
+const BROWSER = 'com.webos.app.browser';
 
 function parseTvs(text) {
   return String(text || '').split(',').map((part) => {
@@ -17,7 +20,11 @@ function parseTvs(text) {
   }).filter((tv) => tv && tv.name && /^[\w.:-]+$/.test(tv.host));
 }
 
-function createDoorbellCast({ homey, homeyGet, homeyRequest, log, env = process.env }) {
+function createDoorbellCast({ homey, homeyGet, homeyRequest, log, dataDir, env = process.env }) {
+  // browser (default): the TV's own browser on a WebRTC page, nearly without delay (lg-tv.js, an LG webOS TV);
+  // cast: Google Cast, a live MP4 (some 20 s behind: the Cast player buffers first)
+  const mode = String(env.CAST_MODE || 'browser').trim() === 'cast' ? 'cast' : 'browser';
+  const browserStream = String(env.CAST_BROWSER_STREAM || 'deurbel').trim();
   const tvs = parseTvs(env.CAST_TVS);
   const key = String(env.CAST_KEY || '').trim();
   // the stream for a tv: deurbel_tv in go2rtc.yaml (AAC sound, which a tv's Cast player plays)
@@ -27,7 +34,8 @@ function createDoorbellCast({ homey, homeyGet, homeyRequest, log, env = process.
   const seconds = Math.max(10, Math.min(600, Number(env.CAST_SECONDS) || 60));
   const base = String(env.CAST_MEDIA_BASE || (env.GO2RTC_HOST_IP ? `http://${env.GO2RTC_HOST_IP}:8080` : '')).replace(/\/+$/, '');
   const doorbellWanted = String(env.CAST_DOORBELL || '').trim().toLowerCase();
-  const enabled = tvs.length > 0 && key.length >= 16 && base !== '' && /^[\w-]+$/.test(stream);
+  const enabled = tvs.length > 0 && key.length >= 16 && base !== '' && /^[\w-]+$/.test(stream) && /^[\w-]+$/.test(browserStream);
+  const pageUrl = `${base}/tv/${key}/deurbel.html?stream=${browserStream}`;
   const mediaUrl = `${base}/tv/${key}/${stream}.${format === 'hls' ? 'm3u8' : 'mp4'}`;
   const contentType = format === 'hls' ? 'application/x-mpegURL' : 'video/mp4';
 
@@ -51,7 +59,7 @@ function createDoorbellCast({ homey, homeyGet, homeyRequest, log, env = process.
       tv.id = device?.id ?? null;
       if (!tv.id) log(`Deurbel naar tv: geen toestel "${tv.name}" in Homey`);
     }
-    log(`Deurbel naar tv: ${found.map((d) => d.name).join(', ') || 'geen deurbel gevonden'} → ${tvs.map((tv) => `${tv.name} (${tv.host})`).join(', ')}`);
+    log(`Deurbel naar tv (${mode === 'browser' ? 'browser van de tv' : 'Google Cast'}): ${found.map((d) => d.name).join(', ') || 'geen deurbel gevonden'} → ${tvs.map((tv) => `${tv.name} (${tv.host})`).join(', ')}`);
   }
 
   // Whether the TV is on, and what it shows (an LG reports its app as speaker_track: "VRT MAX", "Netflix" …)
@@ -94,9 +102,33 @@ function createDoorbellCast({ homey, homeyGet, homeyRequest, log, env = process.
       sessions.delete(tv.host);
       await session.stop();
       log(`Deurbel naar tv: ${tv.name} weer vrij`);
+      if (session.restored) return;
       // the TV needs a moment to leave the cast
       setTimeout(() => restore(tv, session.showing).catch((error) => log(`Deurbel naar tv: terugzetten lukte niet: ${error.message}`)), 2500);
     }, seconds * 1000);
+  }
+
+  // The TV's own browser on the doorbell page; afterwards the app it showed, started again (or the browser closed)
+  async function openBrowser(tv) {
+    const before = await withTv(tv.host, dataDir, log, async (lg) => {
+      const app = await lg.foreground().catch(() => '');
+      await lg.open(pageUrl);
+      return app;
+    });
+    if (before) log(`Deurbel naar tv: ${tv.name} toonde app ${before}`);
+    return {
+      restores: Boolean(before),
+      stop: async () => {
+        await withTv(tv.host, dataDir, log, async (lg) => {
+          if (before && before !== BROWSER) {
+            await lg.launch(before);
+            log(`Deurbel naar tv: ${tv.name} terug naar ${before}`);
+          } else {
+            await lg.close(BROWSER);
+          }
+        }).catch((error) => log(`Deurbel naar tv: ${tv.name} terugzetten lukte niet: ${error.message}`));
+      },
+    };
   }
 
   // It rings (or a test): the camera on every TV that is on; on one that shows it already, a little longer
@@ -108,12 +140,13 @@ function createDoorbellCast({ homey, homeyGet, homeyRequest, log, env = process.
       sessions.set(tv.host, { stop: async () => {}, timer: null, showing: state.showing }); // taken, while it starts
       if (state.showing) log(`Deurbel naar tv: ${tv.name} toont nu "${state.showing}"`);
       try {
-        const started = await castLive(tv.host, mediaUrl, {
+        const started = mode === 'browser' ? await openBrowser(tv) : await castLive(tv.host, mediaUrl, {
           title: 'Deurbel',
           contentType,
           report: (text) => log(`Deurbel naar tv: ${tv.name} meldt ${text}`),
         });
         sessions.get(tv.host).stop = started.stop;
+        sessions.get(tv.host).restored = started.restores === true;
         stopLater(tv);
         log(`Deurbel naar tv: ${why}, camera op ${tv.name}`);
       } catch (error) {

@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Deurbel</title>
+  <style>
+    html, body { margin: 0; height: 100%; background: #000; overflow: hidden; font-family: system-ui, sans-serif; color: #fff; }
+    video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; background: #000; }
+    .label { position: absolute; left: 40px; bottom: 36px; display: flex; align-items: center; gap: 14px; padding: 12px 22px; border-radius: 40px;
+      background: rgba(0, 0, 0, .55); font-size: 30px; font-weight: 700; }
+    .label i { width: 16px; height: 16px; border-radius: 50%; background: #ff3b30; animation: blink 1s ease-in-out infinite; }
+    .hint { position: absolute; right: 40px; bottom: 40px; padding: 10px 18px; border-radius: 30px; background: rgba(0, 0, 0, .55); font-size: 22px; display: none; }
+    .wait { position: absolute; inset: 0; display: grid; place-items: center; font-size: 28px; opacity: .7; }
+    @keyframes blink { 50% { opacity: .3; } }
+  </style>
+</head>
+<body>
+  <video id="video" autoplay playsinline></video>
+  <div class="wait" id="wait">Verbinden met de deurbel…</div>
+  <div class="label"><i></i><span>Er wordt aangebeld</span></div>
+  <div class="hint" id="hint">Druk op OK voor geluid</div>
+  <script>
+    // The doorbell on a TV's own browser (opened by the server when it rings): the camera through the dashboard's own
+    // go2rtc over WebRTC, as on the dashboard, so nearly without delay. The key in the address is the only lock.
+    (function () {
+      var parts = location.pathname.split('/');            // /tv/<key>/deurbel.html
+      var key = parts[2];
+      var stream = new URLSearchParams(location.search).get('stream') || 'deurbel';
+      var video = document.getElementById('video');
+      var hint = document.getElementById('hint');
+      function sound() {
+        video.muted = false;
+        var p = video.play();
+        if (p && p.catch) p.then(function () { hint.style.display = 'none'; }, function () {
+          // the browser plays sound only after a key press: picture now, sound on OK
+          video.muted = true;
+          video.play();
+          hint.style.display = 'block';
+        });
+      }
+      document.addEventListener('keydown', sound);
+      document.addEventListener('click', sound);
+      var pc = new RTCPeerConnection();
+      pc.addTransceiver('audio', { direction: 'recvonly' });
+      pc.addTransceiver('video', { direction: 'recvonly' });
+      var media = new MediaStream();
+      video.srcObject = media;
+      pc.ontrack = function (e) { media.addTrack(e.track); };
+      video.addEventListener('playing', function () { document.getElementById('wait').style.display = 'none'; });
+      pc.createOffer().then(function (offer) { return pc.setLocalDescription(offer); }).then(function () {
+        return new Promise(function (done) {
+          if (pc.iceGatheringState === 'complete') return done();
+          pc.addEventListener('icegatheringstatechange', function () { if (pc.iceGatheringState === 'complete') done(); });
+          setTimeout(done, 2000);
+        });
+      }).then(function () {
+        return fetch('/tv/' + encodeURIComponent(key) + '/' + encodeURIComponent(stream) + '/offer', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ offer: pc.localDescription.sdp }),
+        });
+      }).then(function (r) { return r.json(); }).then(function (answer) {
+        return pc.setRemoteDescription({ type: 'answer', sdp: answer.answerSdp });
+      }).then(sound).catch(function (error) {
+        document.getElementById('wait').textContent = 'Geen beeld: ' + (error && error.message ? error.message : error);
+      });
+    })();
+  </script>
+</body>
+</html>

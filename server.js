@@ -491,7 +491,7 @@ const radio = require('./radio.js')({
 
 // Live camera streams from go2rtc (camera-streams.js, go2rtc.yaml): only when GO2RTC_URL is set
 const cameraStreams = require('./camera-streams.js').createCameraStreams({
-  url: process.env.GO2RTC_URL, send, readBody, log, isSameOrigin, castKey: process.env.CAST_KEY,
+  url: process.env.GO2RTC_URL, send, readBody, log, isSameOrigin, castKey: process.env.CAST_KEY, publicDir: config.publicDir,
 });
 
 let frameUrls = { at: 0, urls: new Set() };
@@ -1152,7 +1152,7 @@ homey.on('down', () => {
 // ---------------------------------------------------------------------------------------------------------------
 
 // The doorbell's camera on the TVs that are on, when it rings (doorbell-cast.js, cast.js)
-const doorbellCast = require('./doorbell-cast.js').createDoorbellCast({ homey, homeyGet, homeyRequest, log });
+const doorbellCast = require('./doorbell-cast.js').createDoorbellCast({ homey, homeyGet, homeyRequest, log, dataDir: config.dataDir });
 
 server.listen(config.port, () => {
   log(`Homey Web Dashboard op poort ${config.port} → ${config.homeyUrl}`);
