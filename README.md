@@ -186,6 +186,8 @@ met Google Cast, zonder aanmelden: `http://<deze pc>:8080/tv/<CAST_KEY>/deurbel.
 enige slot: deel het adres niet, en kies een nieuwe sleutel als dat toch gebeurd is. Het adres geeft alleen het beeld
 van een camera, geen dashboards of toestellen. Via Cast loopt het beeld enkele seconden achter.
 
+Standaard (`CAST_MODE=browser`) opent de server de **webbrowser van de LG-tv** op een deurbelpagina met dezelfde snelle WebRTC-verbinding als het dashboard (bijna geen vertraging); de eerste keer vraagt de tv of de koppeling mag (bevestigen met de afstandsbediening). Daarna start hij de app die openstond opnieuw. `CAST_MODE=cast` gebruikt Google Cast: dat werkt op meer tv's, maar loopt zo'n 20 seconden achter.
+
 Automatisch: met `CAST_TVS` in `.env` (zie `.env.example`) zet de server zelf, zodra er aangebeld wordt, de deurbel op
 elke tv die op dat moment aanstaat, en haalt hem er na `CAST_SECONDS` (60) weer af. Een tv die uit staat, blijft uit.
 Daarvoor is geen flow nodig, en ook de Chromecast-app van Homey niet (die verbindt met de Cast van een LG-tv niet
