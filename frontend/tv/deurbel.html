@@ -11,6 +11,11 @@
       background: rgba(0, 0, 0, .55); font-size: 30px; font-weight: 700; }
     .label i { width: 16px; height: 16px; border-radius: 50%; background: #ff3b30; animation: blink 1s ease-in-out infinite; }
     .hint { position: absolute; right: 40px; bottom: 40px; padding: 10px 18px; border-radius: 30px; background: rgba(0, 0, 0, .55); font-size: 22px; display: none; }
+    .talk { position: absolute; right: 40px; top: 36px; display: none; align-items: center; gap: 12px; padding: 12px 22px; border-radius: 40px;
+      background: rgba(0, 0, 0, .55); font-size: 24px; font-weight: 600; }
+    .talk b { width: 22px; height: 22px; border-radius: 50%; background: #ff3b30; flex: none; }
+    .talk.on { background: #ff3b30; }
+    .talk.on b { background: #fff; animation: blink 1s ease-in-out infinite; }
     .wait { position: absolute; inset: 0; display: grid; place-items: center; font-size: 28px; opacity: .7; }
     @keyframes blink { 50% { opacity: .3; } }
   </style>
@@ -20,6 +25,7 @@
   <div class="wait" id="wait">Verbinden met de deurbel…</div>
   <div class="label"><i></i><span>Er wordt aangebeld</span></div>
   <div class="hint" id="hint">Druk op OK voor geluid</div>
+  <div class="talk" id="talk"><b></b><span id="talk-text">Rode knop: spreken</span></div>
   <script>
     // The doorbell on a TV's own browser (opened by the server when it rings): the camera through the dashboard's own
     // go2rtc over WebRTC, as on the dashboard, so nearly without delay. The key in the address is the only lock.
@@ -52,6 +58,73 @@
           }, send);
         } else send();
       })();
+      // ---- Talking from the TV: with a microphone on it (USB), the red button talks, again stops (or after 2 minutes) ----
+      var talkBox = document.getElementById('talk');
+      var talkText = document.getElementById('talk-text');
+      var talking = null;
+      var talkTimer = null;
+      function showTalk(text, on) {
+        talkBox.style.display = 'flex';
+        talkBox.className = on ? 'talk on' : 'talk';
+        talkText.textContent = text;
+      }
+      function hasMicrophone() {
+        if (!navigator.mediaDevices || !navigator.mediaDevices.enumerateDevices) return Promise.resolve(false);
+        return navigator.mediaDevices.enumerateDevices().then(function (list) {
+          return list.some(function (d) { return d.kind === 'audioinput'; });
+        }, function () { return false; });
+      }
+      function offerHint() { hasMicrophone().then(function (yes) { if (yes && !talking) showTalk('Rode knop: spreken', false); else if (!yes && !talking) talkBox.style.display = 'none'; }); }
+      offerHint();
+      if (navigator.mediaDevices && navigator.mediaDevices.addEventListener) navigator.mediaDevices.addEventListener('devicechange', offerHint);
+      function stopTalking() {
+        clearTimeout(talkTimer);
+        if (talking) {
+          talking.mic.getTracks().forEach(function (t) { t.stop(); });
+          talking.pc.close();
+        }
+        talking = null;
+        offerHint();
+      }
+      function startTalking() {
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return showTalk('Deze tv geeft geen microfoon door', false);
+        showTalk('Verbinden…', false);
+        navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } }).then(function (mic) {
+          var talkPc = new RTCPeerConnection();
+          talking = { mic: mic, pc: talkPc };
+          talkPc.addTransceiver(mic.getAudioTracks()[0], { direction: 'sendrecv', streams: [mic] });
+          talkPc.addTransceiver('video', { direction: 'recvonly' });
+          return talkPc.createOffer().then(function (o) { return talkPc.setLocalDescription(o); }).then(function () {
+            return new Promise(function (done) {
+              if (talkPc.iceGatheringState === 'complete') return done();
+              talkPc.addEventListener('icegatheringstatechange', function () { if (talkPc.iceGatheringState === 'complete') done(); });
+              setTimeout(done, 2000);
+            });
+          }).then(function () {
+            return fetch('/tv/' + encodeURIComponent(key) + '/' + encodeURIComponent(stream) + '/offer', {
+              method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ offer: talkPc.localDescription.sdp, talk: true }),
+            });
+          }).then(function (r) { return r.json(); }).then(function (answer) {
+            var audio = (answer.answerSdp || '').split(/\r?\nm=/).filter(function (part) { return part.indexOf('audio') === 0; })[0] || '';
+            if (!/a=(sendrecv|recvonly)/.test(audio)) { stopTalking(); return showTalk('De deurbel neemt geen geluid terug', false); }
+            return talkPc.setRemoteDescription({ type: 'answer', sdp: answer.answerSdp }).then(function () {
+              showTalk('Aan het spreken – rode knop: stoppen', true);
+              talkTimer = setTimeout(stopTalking, 120000);
+            });
+          });
+        }).catch(function (error) {
+          stopTalking();
+          showTalk('Spreken lukte niet: ' + (error && error.name === 'NotAllowedError' ? 'geen toegang tot de microfoon' : (error && error.message) || error), false);
+        });
+      }
+      document.addEventListener('keydown', function (e) {
+        // the red button of the remote (403), or R on a keyboard
+        if (e.keyCode === 403 || e.key === 'r' || e.key === 'R' || e.key === 'ColorF0Red') {
+          e.preventDefault();
+          if (talking) stopTalking(); else startTalking();
+        }
+      });
+      window.addEventListener('pagehide', stopTalking);
       document.addEventListener('keydown', sound);
       document.addEventListener('click', sound);
       var pc = new RTCPeerConnection();
