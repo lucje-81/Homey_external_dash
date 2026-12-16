@@ -123,9 +123,9 @@ function createDoorbellCast({ homey, homeyGet, homeyRequest, log, dataDir, env =
           if (before && before !== BROWSER) {
             await lg.launch(before);
             log(`Deurbel naar tv: ${tv.name} terug naar ${before}`);
-          } else {
-            await lg.close(BROWSER);
           }
+          // and the browser closed, so the doorbell page does not keep the camera's stream open in the background
+          await lg.close(BROWSER).catch(() => {});
         }).catch((error) => log(`Deurbel naar tv: ${tv.name} terugzetten lukte niet: ${error.message}`));
       },
     };
