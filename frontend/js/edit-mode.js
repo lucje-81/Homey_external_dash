@@ -4,7 +4,8 @@
 
 import { NO_EDIT_PERMISSION, canEditDashboards, locateWidget, updateDashboard } from './dashboard-save.js';
 import { $, el, toast } from './dom.js';
-import { CHEVRON_DOWN, CHEVRON_LEFT, CHEVRON_RIGHT, CHEVRON_UP, EDIT_ICON, MORE_ICON, TRASH_ICON } from './icons.js';
+import { CHEVRON_DOWN, CHEVRON_LEFT, CHEVRON_RIGHT, CHEVRON_UP, COPY_ICON, DUPLICATE_ICON, EDIT_ICON, MORE_ICON, TRASH_ICON } from './icons.js';
+import { copyWidget, duplicateWidget } from './widget-clipboard.js';
 import { isKiosk } from './kiosk.js';
 import { openWidgetSettings } from './sheets/widget-settings.js';
 import { state } from './state.js';
@@ -132,7 +133,16 @@ function openMenu(anchor, { dashboardId, widgetId, name }) {
       all[at].widgets.splice(place, 1);
     });
   });
-  menu.append(moves, edit, remove);
+  // Copy: kept in this browser, pasted under any column (edit-extra.js); Duplicate: a copy straight under it
+  const copy = item('Copy widget', COPY_ICON, '', () => {
+    closeMenu();
+    copyWidget(widget, name);
+  });
+  const duplicate = item('Duplicate widget', DUPLICATE_ICON, '', () => {
+    closeMenu();
+    duplicateWidget(dashboardId, widget, name);
+  });
+  menu.append(moves, edit, copy, duplicate, remove);
   document.body.append(menu);
   menuAnchor = anchor;
   placeMenu();

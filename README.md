@@ -96,6 +96,9 @@ curl -H "Authorization: Bearer <sleutel>" <HOMEY_URL>/api/manager/system/
   kolom *Kolom toevoegen*. Dashboards aanmaken, hernoemen en verwijderen doe je via de naam linksboven. Alles wordt
   meteen op je Homey bewaard en is dus ook in de Homey-app te zien. Alle soorten widgets kunnen toegevoegd en ingesteld
   worden, ook zones, zonebediening, sensoren, camera's en webpagina's.
+- **Widgets kopiëren:** *Bewerken* → ••• van een widget → *Widget dupliceren* (een kopie er recht onder) of *Widget kopiëren*;
+  daarna onder elke kolom, ook op een ander dashboard, de knop met het klembord om hem daar onderaan te plakken.
+  De kopie neemt de instellingen mee (ook die van app-widgets, zoals de Ruimte-widget). De kopie blijft in deze browser.
 - **Camera's groter of hoger:** *Bewerken* → camerawidget → *Widget bewerken* → *Beeld*. Kies de *Verhouding* (bv.
   *Hoog (3:4)* of *Zeer hoog (9:16)* voor een deurbel, of *Zoals de camera het stuurt*) en de *Weergave*: *Vullend*
   (randen vallen weg) of *Volledig beeld* (met balken). Dit geldt alleen in het webdashboard, voor alle schermen; het
