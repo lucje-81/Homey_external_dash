@@ -671,12 +671,12 @@ dialog.timeline-dialog::backdrop { background: rgb(0 0 0 / 0.5); }
 
 /* ----- Homey Energy (js/widgets/energy-home.js): tabs, the flows, bars and rankings; one fixed height ----- */
 .en { --en-sun: #f0a014; --en-grid: #7d8796; --en-out: #1db973; --en-home: #2f8fdd; --en-battery: #9b6cf0; --en-gas: #f0643c; --en-water: #16a3b8;
-  display: flex; flex-direction: column; height: 560px; color: var(--text-primary); font-variant-numeric: tabular-nums; }
+  display: flex; flex-direction: column; height: 586px; color: var(--text-primary); font-variant-numeric: tabular-nums; }
 .en-tabs { flex: none; display: flex; gap: 4px; padding: 4px; border-radius: 14px; background: var(--tile); }
 .en-tabs button { flex: 1; padding: 8px 4px; border: 0; border-radius: 10px; background: none; color: var(--text-secondary); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
 .en-tabs button.is-on { background: var(--card); color: var(--text-primary); box-shadow: 0 1px 4px rgb(0 0 0 / .15); }
 .en-page { flex: 1; min-height: 0; display: flex; flex-direction: column; padding-top: 8px; }
-.en-flow { flex: none; width: 100%; height: 196px; overflow: visible; }
+.en-flow { flex: none; width: 100%; height: 222px; overflow: visible; }
 .en-line { fill: none; stroke: var(--tile-border, rgb(127 127 127 / .25)); stroke-width: 3; stroke-linecap: round; }
 .en-line.is-on.is-sun { stroke: color-mix(in srgb, var(--en-sun) 45%, transparent); }
 .en-line.is-on.is-grid { stroke: color-mix(in srgb, var(--en-grid) 55%, transparent); }
@@ -688,8 +688,8 @@ dialog.timeline-dialog::backdrop { background: rgb(0 0 0 / 0.5); }
 .en-node.is-battery circle { stroke: var(--en-battery); } .en-node.is-idle circle { stroke: var(--tile-border, rgb(127 127 127 / .3)); }
 .en-node-icon { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; opacity: .8; }
 .en-node.is-sun .en-node-icon { stroke: var(--en-sun); } .en-node.is-home .en-node-icon { stroke: var(--en-home); } .en-node.is-out .en-node-icon { stroke: var(--en-out); } .en-node.is-battery .en-node-icon { stroke: var(--en-battery); }
-.en-node-v { fill: currentColor; font-size: 10.5px; font-weight: 700; text-anchor: middle; }
-.en-node-l { fill: var(--text-secondary); font-size: 10.5px; font-weight: 600; text-anchor: middle; }
+.en-node-v { fill: currentColor; font-size: 13px; font-weight: 700; text-anchor: middle; }
+.en-node-l { fill: var(--text-secondary); font-size: 11.5px; font-weight: 600; text-anchor: middle; }
 .en-sub { flex: none; margin: 8px 2px 6px; font-size: 11px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--text-secondary); }
 .en-crumb { flex: none; display: flex; align-items: center; gap: 4px; margin: 6px 0 4px; padding: 4px 8px 4px 2px; border: 0; background: none; color: var(--text-primary); font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; }
 .en-crumb svg, .en-rank svg, .en-nav svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }

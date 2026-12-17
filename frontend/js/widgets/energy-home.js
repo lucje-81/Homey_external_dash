@@ -56,7 +56,7 @@ export function mountEnergyHome({ body, setTitle, t = (s) => s }) {
   const lang = document.documentElement.lang || navigator.language || undefined;
   const fmt = (v, dec) => Number(v).toLocaleString(lang, { minimumFractionDigits: dec, maximumFractionDigits: dec });
   const kwh = (v) => (v == null ? '–' : `${fmt(v, Math.abs(v) < 10 ? 2 : Math.abs(v) < 100 ? 1 : 0)} kWh`);
-  const watt = (w) => (w == null ? '–' : Math.abs(w) >= 1000 ? `${fmt(w / 1000, 2)} kW` : `${fmt(w, 0)} W`);
+  const watt = (w) => (w == null ? '–' : Math.abs(w) >= 1000 ? `${fmt(w / 1000, Math.abs(w) >= 10000 ? 1 : 2)} kW` : `${fmt(w, 0)} W`);
   let currency = 'EUR';
   const money = (v) => (v == null ? null : Number(v).toLocaleString(lang, { style: 'currency', currency }));
 
@@ -80,8 +80,8 @@ export function mountEnergyHome({ body, setTitle, t = (s) => s }) {
     const grid = live?.totalCumulative?.W ?? null; // + taken from the grid, - delivered to it
     const battery = live?.batteryW ?? null; // + charging, - discharging
     const home = live?.totalConsumed?.W ?? null;
-    const node = (x, y, kind, label, value, cls = '') => `<g class="en-node ${cls}" transform="translate(${x} ${y})"><circle r="27"/><g class="en-node-icon" transform="translate(-11 -19) scale(.92)">${ICON[kind]}</g>`
-      + `<text y="9" class="en-node-v">${esc(value)}</text><text y="44" class="en-node-l">${esc(label)}</text></g>`;
+    const node = (x, y, kind, label, value, cls = '') => `<g class="en-node ${cls}" transform="translate(${x} ${y})"><circle r="35"/><g class="en-node-icon" transform="translate(-11 -26) scale(.92)">${ICON[kind]}</g>`
+      + `<text y="15" class="en-node-v">${esc(value)}</text><text y="52" class="en-node-l">${esc(label)}</text></g>`;
     const line = (id, d, watts, reverse, cls) => {
       const on = watts != null && Math.abs(watts) >= 5;
       const dur = on ? Math.max(0.7, 3.6 - Math.log10(Math.abs(watts)) * 0.8).toFixed(2) : 0;
@@ -94,14 +94,14 @@ export function mountEnergyHome({ body, setTitle, t = (s) => s }) {
       return `<path id="${id}" d="${d}" class="en-line ${on ? 'is-on' : ''} ${cls}"/>${dots}`;
     };
     const uid = `en${Math.random().toString(36).slice(2, 8)}`;
-    return `<svg class="en-flow" viewBox="0 0 320 196" role="img" aria-label="${esc(t('Energy flows'))}">`
-      + line(`${uid}s`, 'M75 46 C112 46 100 98 133 98', sun, false, 'is-sun')
-      + line(`${uid}g`, 'M75 150 C112 150 100 98 133 98', grid, grid != null && grid < 0, grid != null && grid < 0 ? 'is-out' : 'is-grid')
-      + (battery != null ? line(`${uid}b`, 'M187 98 L245 98', battery, battery < 0, 'is-battery') : '')
-      + node(48, 46, 'sun', t('Sun'), watt(sun), sun >= 5 ? 'is-sun' : 'is-idle')
-      + node(48, 150, 'grid', grid != null && grid < 0 ? t('To the grid') : t('Grid'), watt(grid == null ? null : Math.abs(grid)), grid != null && grid < 0 ? 'is-out' : 'is-grid')
-      + node(160, 98, 'home', t('Home'), watt(home), 'is-home')
-      + (battery != null ? node(272, 98, 'battery', battery >= 5 ? t('Charging') : battery <= -5 ? t('Discharging') : t('Battery'), watt(Math.abs(battery)), 'is-battery') : '')
+    return `<svg class="en-flow" viewBox="0 0 320 222" role="img" aria-label="${esc(t('Energy flows'))}">`
+      + line(`${uid}s`, 'M85 46 C114 46 102 106 125 106', sun, false, 'is-sun')
+      + line(`${uid}g`, 'M85 166 C114 166 102 106 125 106', grid, grid != null && grid < 0, grid != null && grid < 0 ? 'is-out' : 'is-grid')
+      + (battery != null ? line(`${uid}b`, 'M195 106 L235 106', battery, battery < 0, 'is-battery') : '')
+      + node(50, 46, 'sun', t('Sun'), watt(sun), sun >= 5 ? 'is-sun' : 'is-idle')
+      + node(50, 166, 'grid', grid != null && grid < 0 ? t('To the grid') : t('Grid'), watt(grid == null ? null : Math.abs(grid)), grid != null && grid < 0 ? 'is-out' : 'is-grid')
+      + node(160, 106, 'home', t('Home'), watt(home), 'is-home')
+      + (battery != null ? node(270, 106, 'battery', battery >= 5 ? t('Charging') : battery <= -5 ? t('Discharging') : t('Battery'), watt(Math.abs(battery)), 'is-battery') : '')
       + '</svg>';
   }
 
