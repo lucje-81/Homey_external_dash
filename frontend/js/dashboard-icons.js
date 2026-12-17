@@ -17,7 +17,7 @@ const LOCAL_URI = 'homey:local:webdashboard';
 // Offered in the picker; any other emoji can be typed or pasted
 export const SUGGESTED_ICONS = ['🏠', '🛋️', '🛏️', '🍳', '🚿', '💡', '🌡️', '🔥', '❄️', '⚡', '☀️', '🔋', '🚗', '🔌', '🔒', '📷',
   '🚪', '🌿', '🌳', '🏊', '🎵', '📺', '🧺', '🧹', '🐾', '👶', '🏢', '🛠️', '📊', '⭐', '🎄', '🏚️',
-  // drawn here (no emoji exists for these): washing machine, dryer, dishwasher, vacuum
+  // drawn here (no emoji exists for these): washing machine, dryer, dishwasher, vacuum, solar panel
   ...DRAWN_SYMBOLS];
 
 let icons = {};

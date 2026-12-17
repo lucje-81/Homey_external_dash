@@ -28,6 +28,13 @@ export const DRAWN_ICONS = {
     + '<rect x="16.5" y="9" width="6.5" height="9" rx="3" transform="rotate(18 19.7 13.5)" fill="#7b5cff"/>'
     + '<rect x="17.4" y="11" width="2.6" height="5" rx="1.3" transform="rotate(18 18.7 13.5)" fill="#cfc4ff"/>'
     + '<path d="M6.5 27.5h12.5a2 2 0 0 0 0-4H9.5c-1.7 0-3 1.3-3 3z" fill="#5b6576"/><path d="M8 27.6h10.5" stroke="#7b5cff" stroke-width="1" stroke-linecap="round"/>',
+  // solar panel: a tilted blue panel with its cells, the sun behind it
+  solar: '<circle cx="23" cy="8" r="4.6" fill="#ffc83d"/>'
+    + '<path d="M23 1.2v1.6M23 13.2v1.6M16.2 8h1.6M28.2 8h1.6M18.2 3.2l1.1 1.1M26.7 11.7l1.1 1.1M27.8 3.2l-1.1 1.1" stroke="#ffb020" stroke-width="1.3" stroke-linecap="round"/>'
+    + '<path d="M15.5 25.5v4M10.5 29.5h10" stroke="#7d8796" stroke-width="1.8" stroke-linecap="round"/>'
+    + '<path d="M7 12h17l4 13.5H3z" fill="#1f4f9a" stroke="#c9d6ea" stroke-width="1" stroke-linejoin="round"/>'
+    + '<path d="M5.3 16.5h20M4.1 21h22.6M12.7 12l-1.6 13.5M18.3 12l1.6 13.5" stroke="#8fb4ea" stroke-width=".9"/>'
+    + '<path d="M8 13.2h4" stroke="#fff" stroke-opacity=".5" stroke-width="1" stroke-linecap="round"/>',
 };
 
 const NAMES = Object.keys(DRAWN_ICONS);
