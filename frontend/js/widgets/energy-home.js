@@ -90,27 +90,28 @@ export function mountEnergyHome({ body, setTitle, t = (s) => s }) {
     const flow = (watts, rate) => watts ?? (rate == null ? null : rate * 10_000); // m³/h as if watts, for the dots' speed
     const line = (id, d, watts, reverse, cls) => {
       const on = watts != null && Math.abs(watts) >= 5;
-      const dur = on ? Math.max(0.7, 3.6 - Math.log10(Math.abs(watts)) * 0.8).toFixed(2) : 0;
+      // the speed in steps of a quarter second, so a small change keeps the dots running (see render)
+      const dur = on ? (Math.round(Math.max(0.7, 3.6 - Math.log10(Math.abs(watts)) * 0.8) * 4) / 4).toFixed(2) : 0;
       let dots = '';
       if (on) {
         for (let i = 0; i < 3; i += 1) {
           dots += `<circle r="3.4" class="en-dot ${cls}"><animateMotion dur="${dur}s" begin="${(-i * dur / 3).toFixed(2)}s" repeatCount="indefinite" keyPoints="${reverse ? '1;0' : '0;1'}" keyTimes="0;1" calcMode="linear"><mpath href="#${id}"/></animateMotion></circle>`;
         }
       }
-      return `<path id="${id}" d="${d}" class="en-line ${on ? 'is-on' : ''} ${cls}"/>${dots}`;
+      return `<g class="en-l" data-key="${id}" data-sig="${on ? `${dur}|${reverse ? 1 : 0}` : 'off'}|${cls}"><path id="${id}" d="${d}" class="en-line ${on ? 'is-on' : ''} ${cls}"/>${dots}</g>`;
     };
-    const uid = `en${Math.random().toString(36).slice(2, 8)}`;
-    return `<svg class="en-flow" viewBox="0 0 320 222" role="img" aria-label="${esc(t('Energy flows'))}">`
+    return `<svg class="en-flow" viewBox="0 0 320 222" role="img" aria-label="${esc(t('Energy flows'))}"><g class="en-lines">`
       + line(`${uid}s`, 'M85 46 C114 46 102 106 125 106', sun, false, 'is-sun')
       + line(`${uid}g`, 'M85 166 C114 166 102 106 125 106', grid, grid != null && grid < 0, grid != null && grid < 0 ? 'is-out' : 'is-grid')
       + (battery != null ? line(`${uid}b`, 'M193 98 C214 98 214 46 235 46', battery, battery < 0, 'is-battery') : '')
       + (gas != null ? line(`${uid}h`, 'M235 166 C214 166 214 114 193 114', flow(null, gas), false, 'is-gas') : '')
+      + '</g><g class="en-nodes">'
       + node(50, 46, 'sun', t('Sun'), watt(sun), sun >= 5 ? 'is-sun' : 'is-idle')
       + node(50, 166, 'grid', grid != null && grid < 0 ? t('To the grid') : t('Grid'), watt(grid == null ? null : Math.abs(grid)), grid != null && grid < 0 ? 'is-out' : 'is-grid')
       + node(160, 106, 'home', t('Home'), watt(home), 'is-home', gas != null ? gasRate(gas) : null)
       + (battery != null ? node(270, 46, 'battery', battery >= 5 ? t('Charging') : battery <= -5 ? t('Discharging') : t('Battery'), watt(Math.abs(battery)), 'is-battery') : '')
       + (gas != null ? node(270, 166, 'gas', t('Gas'), fmt(gas, gas >= 10 ? 1 : 2), gas >= 0.005 ? 'is-gas' : 'is-idle', 'm³/h') : '')
-      + '</svg>';
+      + '</g></svg>';
   }
 
   // What uses the most now: the zones of Homey (and in a zone its devices), largest first
@@ -201,8 +202,35 @@ export function mountEnergyHome({ body, setTitle, t = (s) => s }) {
     return html;
   }
 
+  // one id per widget, so the dots' paths keep their names from one refresh to the next
+  const uid = `en${Math.random().toString(36).slice(2, 8)}`;
+
   function render() {
     if (gone) return;
+    // Now, refreshed: the values and the list change, but a line whose dots run the same way at the same speed is
+    // kept, so they do not stop and start again
+    const oldFlow = root.querySelector('.en-flow');
+    if (state.tab === 'now' && state.live && oldFlow && root.dataset.view === `now|${state.zone ?? ''}`) {
+      const page = document.createElement('div');
+      page.innerHTML = flowHtml(state.live) + consumersHtml(state.live);
+      const newFlow = page.querySelector('.en-flow');
+      // changed in place, never taken out and put back: that would restart the kept dots too
+      const fresh = new Map([...newFlow.querySelectorAll('.en-l')].map((g) => [g.dataset.key, g]));
+      for (const g of [...oldFlow.querySelectorAll('.en-l')]) {
+        const next = fresh.get(g.dataset.key);
+        if (!next) g.remove();
+        else if (next.dataset.sig !== g.dataset.sig) g.replaceWith(next);
+        fresh.delete(g.dataset.key);
+      }
+      oldFlow.querySelector('.en-lines').append(...fresh.values());
+      oldFlow.querySelector('.en-nodes').replaceWith(newFlow.querySelector('.en-nodes'));
+      newFlow.remove();
+      const host = oldFlow.parentElement;
+      while (oldFlow.nextSibling) oldFlow.nextSibling.remove();
+      host.append(...page.childNodes);
+      return;
+    }
+    root.dataset.view = state.tab === 'now' ? `now|${state.zone ?? ''}` : state.tab;
     let html = tabsHtml();
     html += '<div class="en-page">';
     if (state.tab === 'now') html += state.live ? flowHtml(state.live) + consumersHtml(state.live) : `<div class="en-empty en-fill">${esc(state.error || t('Loading…'))}</div>`;
