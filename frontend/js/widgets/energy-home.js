@@ -56,6 +56,7 @@ export function mountEnergyHome({ body, setTitle, t = (s) => s }) {
   const lang = document.documentElement.lang || navigator.language || undefined;
   const fmt = (v, dec) => Number(v).toLocaleString(lang, { minimumFractionDigits: dec, maximumFractionDigits: dec });
   const kwh = (v) => (v == null ? '–' : `${fmt(v, Math.abs(v) < 10 ? 2 : Math.abs(v) < 100 ? 1 : 0)} kWh`);
+  const gasRate = (v) => `${fmt(v, v >= 10 ? 1 : 2)} m³/h`;
   const watt = (w) => (w == null ? '–' : Math.abs(w) >= 1000 ? `${fmt(w / 1000, Math.abs(w) >= 10000 ? 1 : 2)} kW` : `${fmt(w, 0)} W`);
   let currency = 'EUR';
   const money = (v) => (v == null ? null : Number(v).toLocaleString(lang, { style: 'currency', currency }));
@@ -73,17 +74,20 @@ export function mountEnergyHome({ body, setTitle, t = (s) => s }) {
     return `<div class="en-tabs" role="tablist">${tabs.map(([id, label]) => `<button type="button" role="tab" data-tab="${id}" class="${state.tab === id ? 'is-on' : ''}" aria-selected="${state.tab === id}">${esc(label)}</button>`).join('')}</div>`;
   }
 
-  // The flows: sun top left, grid bottom left, home in the middle, battery to its right; dots run along the lines in
-  // the direction of the power, faster the more it is
+  // The flows: sun top left, grid bottom left, home in the middle, battery top right, gas bottom right; dots run along
+  // the lines in the direction of the flow, faster the more it is
   function flowHtml(live) {
     const sun = Math.max(0, live?.totalGenerated?.W ?? 0);
     const grid = live?.totalCumulative?.W ?? null; // + taken from the grid, - delivered to it
     const battery = live?.batteryW ?? null; // + charging, - discharging
     // what the house uses now: what comes in (grid + sun) minus what goes into the battery; Homey's own total adds up
     // what every device reports or estimates, which can be far off (a thermostat that estimates kilowatts)
+    const gas = live?.gasM3h ?? null; // m³ per hour, worked out by the server from the meter's readings
     const home = grid != null ? Math.max(0, grid + sun - (battery ?? 0)) : live?.totalConsumed?.W ?? null;
-    const node = (x, y, kind, label, value, cls = '') => `<g class="en-node ${cls}" transform="translate(${x} ${y})"><circle r="35"/><g class="en-node-icon" transform="translate(-11 -26) scale(.92)">${ICON[kind]}</g>`
-      + `<text y="15" class="en-node-v">${esc(value)}</text><text y="52" class="en-node-l">${esc(label)}</text></g>`;
+    const node = (x, y, kind, label, value, cls = '', second = null) => `<g class="en-node ${cls}" transform="translate(${x} ${y})"><circle r="35"/><g class="en-node-icon" transform="translate(-11 ${second ? -30 : -26}) scale(.92)">${ICON[kind]}</g>`
+      + `<text y="${second ? 8 : 15}" class="en-node-v">${esc(value)}</text>${second ? `<text y="24" class="en-node-v2">${esc(second)}</text>` : ''}<text y="52" class="en-node-l">${esc(label)}</text></g>`;
+    // a line ends where the home's circle begins
+    const flow = (watts, rate) => watts ?? (rate == null ? null : rate * 10_000); // m³/h as if watts, for the dots' speed
     const line = (id, d, watts, reverse, cls) => {
       const on = watts != null && Math.abs(watts) >= 5;
       const dur = on ? Math.max(0.7, 3.6 - Math.log10(Math.abs(watts)) * 0.8).toFixed(2) : 0;
@@ -99,11 +103,13 @@ export function mountEnergyHome({ body, setTitle, t = (s) => s }) {
     return `<svg class="en-flow" viewBox="0 0 320 222" role="img" aria-label="${esc(t('Energy flows'))}">`
       + line(`${uid}s`, 'M85 46 C114 46 102 106 125 106', sun, false, 'is-sun')
       + line(`${uid}g`, 'M85 166 C114 166 102 106 125 106', grid, grid != null && grid < 0, grid != null && grid < 0 ? 'is-out' : 'is-grid')
-      + (battery != null ? line(`${uid}b`, 'M195 106 L235 106', battery, battery < 0, 'is-battery') : '')
+      + (battery != null ? line(`${uid}b`, 'M193 98 C214 98 214 46 235 46', battery, battery < 0, 'is-battery') : '')
+      + (gas != null ? line(`${uid}h`, 'M235 166 C214 166 214 114 193 114', flow(null, gas), false, 'is-gas') : '')
       + node(50, 46, 'sun', t('Sun'), watt(sun), sun >= 5 ? 'is-sun' : 'is-idle')
       + node(50, 166, 'grid', grid != null && grid < 0 ? t('To the grid') : t('Grid'), watt(grid == null ? null : Math.abs(grid)), grid != null && grid < 0 ? 'is-out' : 'is-grid')
-      + node(160, 106, 'home', t('Home'), watt(home), 'is-home')
-      + (battery != null ? node(270, 106, 'battery', battery >= 5 ? t('Charging') : battery <= -5 ? t('Discharging') : t('Battery'), watt(Math.abs(battery)), 'is-battery') : '')
+      + node(160, 106, 'home', t('Home'), watt(home), 'is-home', gas != null ? gasRate(gas) : null)
+      + (battery != null ? node(270, 46, 'battery', battery >= 5 ? t('Charging') : battery <= -5 ? t('Discharging') : t('Battery'), watt(Math.abs(battery)), 'is-battery') : '')
+      + (gas != null ? node(270, 166, 'gas', t('Gas'), fmt(gas, gas >= 10 ? 1 : 2), gas >= 0.005 ? 'is-gas' : 'is-idle', 'm³/h') : '')
       + '</svg>';
   }
 

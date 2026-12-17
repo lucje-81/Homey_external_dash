@@ -721,3 +721,7 @@ dialog.timeline-dialog::backdrop { background: rgb(0 0 0 / 0.5); }
 .en-costs b { color: var(--text-primary); }
 .en-costs.is-none { font-size: 11.5px; }
 .sp-page .en { width: min(100%, 460px); }
+.en-node-v2 { fill: var(--en-gas); font-size: 10px; font-weight: 700; text-anchor: middle; }
+.en-line.is-on.is-gas { stroke: color-mix(in srgb, var(--en-gas) 45%, transparent); }
+.en-dot.is-gas { fill: var(--en-gas); }
+.en-node.is-gas circle { stroke: var(--en-gas); } .en-node.is-gas .en-node-icon { stroke: var(--en-gas); }
