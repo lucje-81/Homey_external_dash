@@ -6,7 +6,8 @@ import { NO_EDIT_PERMISSION, canEditDashboards, updateDashboard } from './dashbo
 import { loadData } from './data.js';
 import { el, toast } from './dom.js';
 import { t } from './i18n.js';
-import { CHEVRON_RIGHT, CLOSE_ICON, DASHBOARD_ICON, PLUS_CIRCLE_ICON, SEARCH_ICON, TRASH_ICON } from './icons.js';
+import { CHEVRON_RIGHT, CLOSE_ICON, DASHBOARD_ICON, PASTE_ICON, PLUS_CIRCLE_ICON, SEARCH_ICON, TRASH_ICON } from './icons.js';
+import { copiedWidget, offClipboardChange, onClipboardChange, pasteWidget } from './widget-clipboard.js';
 import { openWidgetSettings } from './sheets/widget-settings.js';
 import { state } from './state.js';
 import { widgetTypeName } from './widgets/index.js';
@@ -232,7 +233,22 @@ export function columnFooter(dashboardId, index) {
       all.splice(index, 1);
     });
   });
-  footer.append(add, together, remove);
+  // Paste: a copied widget (widget-clipboard.js) at the end of this column; only while there is one
+  const paste = el('button', 'column-edit-paste');
+  paste.type = 'button';
+  paste.innerHTML = PASTE_ICON;
+  const showPaste = () => {
+    const kept = copiedWidget();
+    paste.hidden = !kept;
+    const label = kept ? `${t('Paste')}${kept.name ? `: ${kept.name}` : ''}` : '';
+    paste.title = label;
+    paste.setAttribute('aria-label', label);
+  };
+  showPaste();
+  const follow = () => (paste.isConnected ? showPaste() : offClipboardChange(follow));
+  onClipboardChange(follow);
+  paste.addEventListener('click', () => pasteWidget(dashboardId, index));
+  footer.append(add, paste, together, remove);
   return footer;
 }
 

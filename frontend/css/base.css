@@ -249,6 +249,9 @@ dialog::backdrop { background: rgb(0 0 0 / 0.5); }
 .column-edit .column-edit-align[aria-pressed="false"] { opacity: .55; }
 .column-edit button svg, .column-add svg { flex: none; width: 22px; height: 22px; }
 .column-edit-remove:hover { color: #e0494a; border-color: #e0494a; }
+/* a copied widget, pasted at the end of this column (widget-clipboard.js) */
+.column-edit .column-edit-paste { flex: none; width: 52px; padding: 0; color: var(--shortcut); border-color: var(--shortcut); }
+.column-edit button[hidden] { display: none; }
 .column-edit-add:hover, .editing .column-add:hover { color: var(--text-primary); border-color: var(--text-primary); }
 .editing .column-add { display: flex; flex: 0 0 160px; align-self: stretch; flex-direction: column; min-height: 160px; margin-right: auto; }
 .editing .board .column:nth-last-child(2) { margin-right: 0; }
