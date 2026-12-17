@@ -729,6 +729,30 @@ export async function openWidgetSettings(dashboardId, widget, name, options = {}
     textarea: (root, setting) => textInput(root, setting, true),
     number: (root, setting) => {
       const group = section(root);
+      // a number with a lower and an upper limit (a scale in %, a size …): a slider, the value beside it
+      const min = Number(setting.min);
+      const max = Number(setting.max);
+      if (setting.min != null && setting.max != null && Number.isFinite(min) && Number.isFinite(max) && max > min && max - min <= 10000) {
+        const row = el('div', 'ws-slider');
+        const range = el('input');
+        range.type = 'range';
+        range.min = String(min);
+        range.max = String(max);
+        range.step = String(setting.step ?? 1);
+        const start = valueOf(setting) ?? setting.value ?? min;
+        range.value = String(start);
+        range.setAttribute('aria-label', setting.title);
+        const shown = el('output', 'ws-slider-value', `${start}${setting.units ? ` ${setting.units}` : ''}`);
+        range.addEventListener('input', () => {
+          shown.textContent = `${range.value}${setting.units ? ` ${setting.units}` : ''}`;
+          set(setting, Number(range.value));
+        });
+        row.append(range, shown);
+        group.append(row);
+        hint(root, setting.hint);
+        range.focus();
+        return;
+      }
       const input = el('input', 'ws-input');
       input.type = 'number';
       input.inputMode = 'decimal';
