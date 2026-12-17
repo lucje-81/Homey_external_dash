@@ -73,8 +73,8 @@ export function mountEnergyHome({ body, setTitle, t = (s) => s }) {
     return `<div class="en-tabs" role="tablist">${tabs.map(([id, label]) => `<button type="button" role="tab" data-tab="${id}" class="${state.tab === id ? 'is-on' : ''}" aria-selected="${state.tab === id}">${esc(label)}</button>`).join('')}</div>`;
   }
 
-  // The flows: sun top left, grid bottom left, battery bottom right, home in the middle right; dots run along the
-  // lines in the direction of the power, faster the more it is
+  // The flows: sun top left, grid bottom left, home in the middle, battery to its right; dots run along the lines in
+  // the direction of the power, faster the more it is
   function flowHtml(live) {
     const sun = Math.max(0, live?.totalGenerated?.W ?? 0);
     const grid = live?.totalCumulative?.W ?? null; // + taken from the grid, - delivered to it
@@ -95,13 +95,13 @@ export function mountEnergyHome({ body, setTitle, t = (s) => s }) {
     };
     const uid = `en${Math.random().toString(36).slice(2, 8)}`;
     return `<svg class="en-flow" viewBox="0 0 320 196" role="img" aria-label="${esc(t('Energy flows'))}">`
-      + line(`${uid}s`, 'M78 50 C150 50 170 98 222 98', sun, false, 'is-sun')
-      + line(`${uid}g`, 'M78 146 C150 146 170 98 222 98', grid, grid != null && grid < 0, grid != null && grid < 0 ? 'is-out' : 'is-grid')
-      + (battery != null ? line(`${uid}b`, 'M262 146 C262 130 250 118 250 118', battery, battery < 0, 'is-battery') : '')
-      + node(52, 50, 'sun', t('Sun'), watt(sun), sun >= 5 ? 'is-sun' : 'is-idle')
-      + node(52, 146, 'grid', grid != null && grid < 0 ? t('To the grid') : t('Grid'), watt(grid == null ? null : Math.abs(grid)), grid != null && grid < 0 ? 'is-out' : 'is-grid')
-      + node(250, 92, 'home', t('Home'), watt(home), 'is-home')
-      + (battery != null ? node(262, 160, 'battery', battery >= 5 ? t('Charging') : battery <= -5 ? t('Discharging') : t('Battery'), watt(Math.abs(battery)), 'is-battery') : '')
+      + line(`${uid}s`, 'M75 46 C112 46 100 98 133 98', sun, false, 'is-sun')
+      + line(`${uid}g`, 'M75 150 C112 150 100 98 133 98', grid, grid != null && grid < 0, grid != null && grid < 0 ? 'is-out' : 'is-grid')
+      + (battery != null ? line(`${uid}b`, 'M187 98 L245 98', battery, battery < 0, 'is-battery') : '')
+      + node(48, 46, 'sun', t('Sun'), watt(sun), sun >= 5 ? 'is-sun' : 'is-idle')
+      + node(48, 150, 'grid', grid != null && grid < 0 ? t('To the grid') : t('Grid'), watt(grid == null ? null : Math.abs(grid)), grid != null && grid < 0 ? 'is-out' : 'is-grid')
+      + node(160, 98, 'home', t('Home'), watt(home), 'is-home')
+      + (battery != null ? node(272, 98, 'battery', battery >= 5 ? t('Charging') : battery <= -5 ? t('Discharging') : t('Battery'), watt(Math.abs(battery)), 'is-battery') : '')
       + '</svg>';
   }
 
