@@ -725,3 +725,6 @@ dialog.timeline-dialog::backdrop { background: rgb(0 0 0 / 0.5); }
 .en-line.is-on.is-gas { stroke: color-mix(in srgb, var(--en-gas) 45%, transparent); }
 .en-dot.is-gas { fill: var(--en-gas); }
 .en-node.is-gas circle { stroke: var(--en-gas); } .en-node.is-gas .en-node-icon { stroke: var(--en-gas); }
+.en-node .en-shape { fill: var(--card); stroke: var(--en-home); stroke-width: 2.5; stroke-linejoin: round; }
+.en-node-v.is-big { font-size: 15px; }
+.en-node.is-home .en-node-v2 { font-size: 11.5px; }
