@@ -180,6 +180,7 @@ export const NL = {
   'Title opens': 'Titel opent',
   Stream: 'Stroom',
   'From Homey': 'Van Homey',
+  Automatic: 'Automatisch',
   'Custom Name': 'Eigen naam',
   Runs: 'Draait',
   'Web dashboard': 'Webdashboard',
