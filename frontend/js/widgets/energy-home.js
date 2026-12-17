@@ -84,8 +84,12 @@ export function mountEnergyHome({ body, setTitle, t = (s) => s }) {
     // what every device reports or estimates, which can be far off (a thermostat that estimates kilowatts)
     const gas = live?.gasM3h ?? null; // m³ per hour, worked out by the server from the meter's readings
     const home = grid != null ? Math.max(0, grid + sun - (battery ?? 0)) : live?.totalConsumed?.W ?? null;
-    const node = (x, y, kind, label, value, cls = '', second = null) => `<g class="en-node ${cls}" transform="translate(${x} ${y})"><circle r="35"/><g class="en-node-icon" transform="translate(-11 ${second ? -30 : -26}) scale(.92)">${ICON[kind]}</g>`
-      + `<text y="${second ? 8 : 15}" class="en-node-v">${esc(value)}</text>${second ? `<text y="24" class="en-node-v2">${esc(second)}</text>` : ''}<text y="52" class="en-node-l">${esc(label)}</text></g>`;
+    // the home is drawn as a house, roomy enough for power and gas; the others are circles with their symbol
+    const node = (x, y, kind, label, value, cls = '', second = null) => (kind === 'home'
+      ? `<g class="en-node ${cls}" transform="translate(${x} ${y})"><path class="en-shape" d="M0 -48 L46 -10 V38 H-46 V-10 Z"/>`
+        + `<text y="${second ? 10 : 17}" class="en-node-v is-big">${esc(value)}</text>${second ? `<text y="28" class="en-node-v2">${esc(second)}</text>` : ''}<text y="54" class="en-node-l">${esc(label)}</text></g>`
+      : `<g class="en-node ${cls}" transform="translate(${x} ${y})"><circle r="35"/><g class="en-node-icon" transform="translate(-11 ${second ? -30 : -26}) scale(.92)">${ICON[kind]}</g>`
+        + `<text y="${second ? 8 : 15}" class="en-node-v">${esc(value)}</text>${second ? `<text y="24" class="en-node-v2">${esc(second)}</text>` : ''}<text y="52" class="en-node-l">${esc(label)}</text></g>`);
     // a line ends where the home's circle begins
     const flow = (watts, rate) => watts ?? (rate == null ? null : rate * 10_000); // m³/h as if watts, for the dots' speed
     const line = (id, d, watts, reverse, cls) => {
@@ -101,10 +105,10 @@ export function mountEnergyHome({ body, setTitle, t = (s) => s }) {
       return `<g class="en-l" data-key="${id}" data-sig="${on ? `${dur}|${reverse ? 1 : 0}` : 'off'}|${cls}"><path id="${id}" d="${d}" class="en-line ${on ? 'is-on' : ''} ${cls}"/>${dots}</g>`;
     };
     return `<svg class="en-flow" viewBox="0 0 320 222" role="img" aria-label="${esc(t('Energy flows'))}"><g class="en-lines">`
-      + line(`${uid}s`, 'M85 46 C114 46 102 106 125 106', sun, false, 'is-sun')
-      + line(`${uid}g`, 'M85 166 C114 166 102 106 125 106', grid, grid != null && grid < 0, grid != null && grid < 0 ? 'is-out' : 'is-grid')
-      + (battery != null ? line(`${uid}b`, 'M193 98 C214 98 214 46 235 46', battery, battery < 0, 'is-battery') : '')
-      + (gas != null ? line(`${uid}h`, 'M235 166 C214 166 214 114 193 114', flow(null, gas), false, 'is-gas') : '')
+      + line(`${uid}s`, 'M85 46 C108 46 96 112 114 112', sun, false, 'is-sun')
+      + line(`${uid}g`, 'M85 166 C108 166 96 112 114 112', grid, grid != null && grid < 0, grid != null && grid < 0 ? 'is-out' : 'is-grid')
+      + (battery != null ? line(`${uid}b`, 'M206 104 C222 104 218 46 235 46', battery, battery < 0, 'is-battery') : '')
+      + (gas != null ? line(`${uid}h`, 'M235 166 C218 166 222 124 206 124', flow(null, gas), false, 'is-gas') : '')
       + '</g><g class="en-nodes">'
       + node(50, 46, 'sun', t('Sun'), watt(sun), sun >= 5 ? 'is-sun' : 'is-idle')
       + node(50, 166, 'grid', grid != null && grid < 0 ? t('To the grid') : t('Grid'), watt(grid == null ? null : Math.abs(grid)), grid != null && grid < 0 ? 'is-out' : 'is-grid')
