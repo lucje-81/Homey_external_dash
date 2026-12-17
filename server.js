@@ -1049,6 +1049,50 @@ async function handle(req, res) {
     if (!isAuthenticated(req)) return send(res, 401, { error: 'Niet aangemeld' });
     return radio.handleLocal(req, res, pathname);
   }
+  // What Homey Energy answers (its reports have no documented shape): the structure with a few examples, for building
+  // the energy widget against the real thing. Signed in only; no values beyond a few samples.
+  if (pathname === '/local/energy/shape') {
+    if (!isAuthenticated(req)) return send(res, 401, { error: 'Niet aangemeld' });
+    const shape = (value, depth = 0) => {
+      if (Array.isArray(value)) return value.length ? [`${value.length} items`, ...value.slice(0, 2).map((v) => shape(v, depth + 1))] : [];
+      if (value && typeof value === 'object') {
+        if (depth > 5) return '{…}';
+        const keys = Object.keys(value);
+        const out = {};
+        // maps keyed by ids (devices, zones): two of them
+        const idLike = keys.length > 6 && keys.every((k) => /^[0-9a-f-]{20,}$|^homey:/i.test(k));
+        for (const k of idLike ? keys.slice(0, 2) : keys.slice(0, 40)) out[k] = shape(value[k], depth + 1);
+        if (idLike) out['…'] = `${keys.length} keys`;
+        return out;
+      }
+      return value;
+    };
+    const today = new Date();
+    const pad = (n) => String(n).padStart(2, '0');
+    const date = `${today.getFullYear()}-${pad(today.getMonth() + 1)}-${pad(today.getDate())}`;
+    const yearMonth = date.slice(0, 7);
+    const week = (() => {
+      const d = new Date(Date.UTC(today.getFullYear(), today.getMonth(), today.getDate()));
+      const day = d.getUTCDay() || 7;
+      d.setUTCDate(d.getUTCDate() + 4 - day);
+      const yearStart = new Date(Date.UTC(d.getUTCFullYear(), 0, 1));
+      return `${d.getUTCFullYear()}-W${pad(Math.ceil(((d - yearStart) / 86400000 + 1) / 7))}`;
+    })();
+    const ask = (path) => homeyGet(path).then(shape, (error) => `fout: ${error.message}`);
+    const result = {};
+    for (const [name, path] of Object.entries({
+      live: '/api/manager/energy/live',
+      day: `/api/manager/energy/report/day?date=${date}`,
+      week: `/api/manager/energy/report/week?isoWeek=${week}`,
+      month: `/api/manager/energy/report/month?yearMonth=${yearMonth}`,
+      available: '/api/manager/energy/reports/available',
+      currency: '/api/manager/energy/currency',
+      priceType: '/api/manager/energy/price/electricity/type',
+      state: '/api/manager/energy/state',
+    })) result[name] = await ask(path);
+    res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+    return res.end(JSON.stringify(result, null, 1));
+  }
   // a test of the doorbell on the TVs (as if it rang), for a signed-in browser
   if (pathname === '/local/doorbell-cast/test') {
     if (!isAuthenticated(req)) return send(res, 401, { error: 'Niet aangemeld' });
