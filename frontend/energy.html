@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Energie · Homey</title>
+  <link rel="stylesheet" href="/css/tokens.css">
+  <link rel="stylesheet" href="/css/widgets.css">
+</head>
+<!-- Homey Energy as a page of its own: the same widget as on the dashboard (js/widgets/energy-home.js) -->
+<body class="sp-page">
+  <div id="spotify"></div>
+  <script type="module">
+    import { mountEnergyHome } from '/js/widgets/energy-home.js';
+    import { NL } from '/js/i18n/nl.js';
+    const t = (s) => (navigator.language || '').startsWith('nl') ? NL[s] ?? s : s;
+    const params = new URLSearchParams(location.search);
+    if (params.get('theme') === 'dark' || params.get('theme') === 'light') document.documentElement.dataset.theme = params.get('theme');
+    mountEnergyHome({ body: document.getElementById('spotify'), setTitle: () => {}, t });
+  </script>
+</body>
+</html>
