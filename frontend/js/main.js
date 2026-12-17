@@ -47,7 +47,7 @@ function populateDashboardMenu() {
       showDashboard(dashboard.id);
     });
     return item;
-  }), ...fullscreenMenuItem(() => toggleDashboardMenu(false)), ...carMenuItem(() => toggleDashboardMenu(false)),
+  }), ...(getNav() === 'icons' ? [] : fullscreenMenuItem(() => toggleDashboardMenu(false))), ...carMenuItem(() => toggleDashboardMenu(false)),
   ...dashboardMenuItems(() => toggleDashboardMenu(false), showDashboard));
   $('dashboard-switch').toggleAttribute('data-single', dashboards.length < 2 && !canEditDashboards() && !canUseCarApp());
   refreshCarHint();
@@ -74,7 +74,30 @@ function fullscreenMenuItem(closeMenu) {
   });
   return [button];
 }
-// the menu says the right one after entering or leaving it (also with the back gesture)
+const FULLSCREEN_EXIT_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5"/></svg>';
+// With the row of symbols, full screen is a button of its own right of ⋯ (the menu holds it with the name at the top)
+function fullscreenButton() {
+  const root = document.documentElement;
+  const request = root.requestFullscreen ?? root.webkitRequestFullscreen;
+  if (!request || document.fullscreenEnabled === false) return null;
+  const button = el('button', 'dash-icon dash-more dash-fullscreen');
+  button.type = 'button';
+  button.id = 'dashboard-fullscreen';
+  const sync = () => {
+    const on = Boolean(document.fullscreenElement ?? document.webkitFullscreenElement);
+    button.innerHTML = on ? FULLSCREEN_EXIT_ICON : FULLSCREEN_ICON;
+    button.title = t(on ? 'Leave full screen' : 'Full screen');
+    button.setAttribute('aria-label', button.title);
+  };
+  sync();
+  button.addEventListener('click', () => {
+    toggleDashboardMenu(false);
+    if (document.fullscreenElement ?? document.webkitFullscreenElement) (document.exitFullscreen ?? document.webkitExitFullscreen)?.call(document);
+    else request.call(root, { navigationUI: 'hide' })?.catch?.(() => {});
+  });
+  return button;
+}
+// the menu and the button say the right one after entering or leaving it (also with the back gesture)
 document.addEventListener('fullscreenchange', () => populateDashboardMenu());
 
 // The row of symbols: one per dashboard (its symbol, else its first letter), the shown one lit; a last button opens the
@@ -108,6 +131,8 @@ function populateDashboardIcons(dashboards) {
     });
     items.push(more);
   }
+  const full = fullscreenButton();
+  if (full) items.push(full);
   $('dashboard-icons').replaceChildren(...items);
 }
 
