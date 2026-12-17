@@ -15,7 +15,7 @@ import { el, note } from '../dom.js';
 import { CLOSE_ICON, COLLAPSE_ICON, EXPAND_ICON } from '../icons.js';
 import { t } from '../i18n.js';
 import { state } from '../state.js';
-import { applyCameraLayout, widgetLayout } from '../widget-layout.js';
+import { applyCameraLayout, cameraStreams, widgetLayout } from '../widget-layout.js';
 
 const KEEP_ALIVE = 30_000; // Homey drops a stream after two minutes without one.
 const RETRY = 10_000;
@@ -329,7 +329,11 @@ export function mountCameraLive({ body, widget }) {
   if (device == null) return;
   const video = device.videos?.find((candidate) => candidate.id === widget.data?.deviceVideoId) ?? device.videos?.[0];
   const videoId = video?.videoObj?.id;
-  const own = widgetLayout(widget.id).stream;
+  // the dashboard's own go2rtc stream: chosen for this widget, else the one named like the camera ("deurbel" for
+  // "Deurbel"), so a new widget for that camera has its sound and talking at once; "homey" keeps Homey's stream
+  const chosen = widgetLayout(widget.id).stream;
+  const byName = cameraStreams().find((name) => name.toLowerCase() === String(device.name).trim().toLowerCase());
+  const own = chosen === 'homey' ? null : chosen || byName || null;
   if (videoId == null && !own) return note(body, `${device.name} has no live video.`);
   const source = own ? go2rtcSource(own) : homeySource(videoId);
 
@@ -344,7 +348,7 @@ export function mountCameraLive({ body, widget }) {
   if (snapshot && streams.get(source.key)?.status !== '') player.poster = `${state.client.base}${snapshot}?v=${Date.now()}`;
   // Like the app: the name and the stream's title over the picture, a red "Live" once it plays, a full-screen button.
   const overlay = el('div', 'camera-overlay');
-  overlay.append(el('div', 'camera-name', `${widget.title ?? device.name} - ${own ?? video?.title ?? 'Live'}`));
+  overlay.append(el('div', 'camera-name', `${widget.title ?? device.name} - ${own || video?.title || 'Live'}`));
   const status = el('button', 'camera-status');
   status.type = 'button';
   overlay.append(status);

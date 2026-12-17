@@ -573,7 +573,8 @@ export async function openWidgetSettings(dashboardId, widget, name, options = {}
       // a live camera: its stream from Homey, or from the dashboard's own go2rtc (with sound, talking)
       const own = cameraStreams();
       if (widget.type === 'device_camera_live' && (own.length > 0 || draft.layout.stream)) {
-        const names = { '': t('From Homey') };
+        // '' = automatic (the go2rtc stream named like the camera, else Homey's), 'homey' = always Homey's
+        const names = { '': t('Automatic'), homey: t('From Homey') };
         for (const name of own) names[name] = `go2rtc: ${name}`;
         if (draft.layout.stream && !names[draft.layout.stream]) names[draft.layout.stream] = `go2rtc: ${draft.layout.stream}`;
         rowButton(group, 'Stream', names[draft.layout.stream || ''], () => open(choicePage('Stream', Object.keys(names), names, 'stream')));
