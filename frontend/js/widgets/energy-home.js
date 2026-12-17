@@ -79,7 +79,9 @@ export function mountEnergyHome({ body, setTitle, t = (s) => s }) {
     const sun = Math.max(0, live?.totalGenerated?.W ?? 0);
     const grid = live?.totalCumulative?.W ?? null; // + taken from the grid, - delivered to it
     const battery = live?.batteryW ?? null; // + charging, - discharging
-    const home = live?.totalConsumed?.W ?? null;
+    // what the house uses now: what comes in (grid + sun) minus what goes into the battery; Homey's own total adds up
+    // what every device reports or estimates, which can be far off (a thermostat that estimates kilowatts)
+    const home = grid != null ? Math.max(0, grid + sun - (battery ?? 0)) : live?.totalConsumed?.W ?? null;
     const node = (x, y, kind, label, value, cls = '') => `<g class="en-node ${cls}" transform="translate(${x} ${y})"><circle r="35"/><g class="en-node-icon" transform="translate(-11 -26) scale(.92)">${ICON[kind]}</g>`
       + `<text y="15" class="en-node-v">${esc(value)}</text><text y="52" class="en-node-l">${esc(label)}</text></g>`;
     const line = (id, d, watts, reverse, cls) => {
