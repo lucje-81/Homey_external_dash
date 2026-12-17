@@ -296,3 +296,4 @@ dialog.edit-extra .ws-header { padding-right: 62px; }
 .ws-slider { display: flex; align-items: center; gap: 14px; padding: 14px 16px; }
 .ws-slider input[type="range"] { flex: 1; accent-color: var(--accent, #2f6df0); min-width: 0; height: 28px; }
 .ws-slider-value { flex: none; min-width: 3.2em; text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; }
+.dash-fullscreen svg { width: 22px; height: 22px; }
