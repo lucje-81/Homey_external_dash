@@ -193,6 +193,18 @@ elke tv die op dat moment aanstaat, en haalt hem er na `CAST_SECONDS` (60) weer 
 Daarvoor is geen flow nodig, en ook de Chromecast-app van Homey niet (die verbindt met de Cast van een LG-tv niet
 altijd stabiel). Testen zonder aan te bellen: open aangemeld `/local/doorbell-cast/test`.
 
+## Homey Energie
+
+Wat Homey's eigen Energie-scherm toont, als widget: voeg een **webpagina**-widget toe met het adres
+`https://<je dashboard>/energy/widget` (of open die pagina rechtstreeks).
+
+- **Nu**: de stromen tussen zon, net, batterij en huis, met bolletjes die in de richting van de stroom lopen (sneller
+  naarmate het vermogen groter is), en wat nu het meest verbruikt per zone; tik een zone om haar toestellen te zien
+- **Dag, Week, Maand, Jaar**: van het net, verbruikt, zon, naar het net, gas en water; tik een waarde om ze als staafjes
+  per uur / dag / maand te zien; bladeren met ‹ ›; de toestellen die het meest verbruikten
+- **Kosten**: wanneer in Homey Energie een tarief staat
+- De widget is overal even hoog, op elk tabblad
+
 ## Beveiliging
 
 - De container is gemaakt voor je **thuisnetwerk**. Zet poort 8080 niet open in je router.

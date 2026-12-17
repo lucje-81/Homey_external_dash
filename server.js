@@ -1041,6 +1041,14 @@ async function handle(req, res) {
     if (pathname === '/spotify/widget') return serveStatic(req, res, path.join(publicRoot, 'spotify.html'));
     return spotify.callback(req, res, new URL(req.url, 'http://local').searchParams);
   }
+  if (pathname === '/energy/widget') {
+    if (!isAuthenticated(req)) return send(res, 302, '', { Location: '/login' });
+    return serveStatic(req, res, path.join(publicRoot, 'energy.html'));
+  }
+  if (pathname.startsWith('/local/energy/') && pathname !== '/local/energy/shape') {
+    if (!isAuthenticated(req)) return send(res, 401, { error: 'Niet aangemeld' });
+    return energy.handleLocal(req, res, pathname, new URL(req.url, 'http://local').searchParams);
+  }
   if (pathname === '/radio/widget') {
     if (!isAuthenticated(req)) return send(res, 302, '', { Location: '/login' });
     return serveStatic(req, res, path.join(publicRoot, 'radio.html'));
@@ -1194,6 +1202,9 @@ homey.on('down', () => {
 });
 
 // ---------------------------------------------------------------------------------------------------------------
+
+// Homey Energy for the energy widget (energy.js)
+const energy = require('./energy.js').createEnergy({ homeyGet, send, log });
 
 // The doorbell's camera on the TVs that are on, when it rings (doorbell-cast.js, cast.js)
 const doorbellCast = require('./doorbell-cast.js').createDoorbellCast({ homey, homeyGet, homeyRequest, log, dataDir: config.dataDir });
