@@ -104,17 +104,17 @@ export function mountEnergyHome({ body, setTitle, t = (s) => s }) {
       }
       return `<g class="en-l" data-key="${id}" data-sig="${on ? `${dur}|${reverse ? 1 : 0}` : 'off'}|${cls}"><path id="${id}" d="${d}" class="en-line ${on ? 'is-on' : ''} ${cls}"/>${dots}</g>`;
     };
-    return `<svg class="en-flow" viewBox="0 0 320 222" role="img" aria-label="${esc(t('Energy flows'))}"><g class="en-lines">`
-      + line(`${uid}s`, 'M85 46 C108 46 96 112 114 112', sun, false, 'is-sun')
-      + line(`${uid}g`, 'M85 166 C108 166 96 112 114 112', grid, grid != null && grid < 0, grid != null && grid < 0 ? 'is-out' : 'is-grid')
-      + (battery != null ? line(`${uid}b`, 'M206 104 C222 104 218 46 235 46', battery, battery < 0, 'is-battery') : '')
-      + (gas != null ? line(`${uid}h`, 'M235 166 C218 166 222 124 206 124', flow(null, gas), false, 'is-gas') : '')
+    return `<svg class="en-flow" viewBox="0 0 360 222" role="img" aria-label="${esc(t('Energy flows'))}"><g class="en-lines">`
+      + line(`${uid}s`, 'M77 46 C110 46 106 112 134 112', sun, false, 'is-sun')
+      + line(`${uid}g`, 'M77 166 C110 166 106 112 134 112', grid, grid != null && grid < 0, grid != null && grid < 0 ? 'is-out' : 'is-grid')
+      + (battery != null ? line(`${uid}b`, 'M226 104 C254 104 250 46 283 46', battery, battery < 0, 'is-battery') : '')
+      + (gas != null ? line(`${uid}h`, 'M283 166 C250 166 254 124 226 124', flow(null, gas), false, 'is-gas') : '')
       + '</g><g class="en-nodes">'
-      + node(50, 46, 'sun', t('Sun'), watt(sun), sun >= 5 ? 'is-sun' : 'is-idle')
-      + node(50, 166, 'grid', grid != null && grid < 0 ? t('To the grid') : t('Grid'), watt(grid == null ? null : Math.abs(grid)), grid != null && grid < 0 ? 'is-out' : 'is-grid')
-      + node(160, 106, 'home', t('Home'), watt(home), 'is-home', gas != null ? gasRate(gas) : null)
-      + (battery != null ? node(270, 46, 'battery', battery >= 5 ? t('Charging') : battery <= -5 ? t('Discharging') : t('Battery'), watt(Math.abs(battery)), 'is-battery') : '')
-      + (gas != null ? node(270, 166, 'gas', t('Gas'), fmt(gas, gas >= 10 ? 1 : 2), gas >= 0.005 ? 'is-gas' : 'is-idle', 'm³/h') : '')
+      + node(42, 46, 'sun', t('Sun'), watt(sun), sun >= 5 ? 'is-sun' : 'is-idle')
+      + node(42, 166, 'grid', grid != null && grid < 0 ? t('To the grid') : t('Grid'), watt(grid == null ? null : Math.abs(grid)), grid != null && grid < 0 ? 'is-out' : 'is-grid')
+      + node(180, 106, 'home', t('Home'), watt(home), 'is-home', gas != null ? gasRate(gas) : null)
+      + (battery != null ? node(318, 46, 'battery', battery >= 5 ? t('Charging') : battery <= -5 ? t('Discharging') : t('Battery'), watt(Math.abs(battery)), 'is-battery') : '')
+      + (gas != null ? node(318, 166, 'gas', t('Gas'), fmt(gas, gas >= 10 ? 1 : 2), gas >= 0.005 ? 'is-gas' : 'is-idle', 'm³/h') : '')
       + '</g></svg>';
   }
 
