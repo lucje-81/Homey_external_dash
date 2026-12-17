@@ -1,6 +1,7 @@
-// Columns that end together: when columns are nearly as long as the longest, their bottoms line up. In a column with
-// two or more widgets the difference goes between the widgets (the first stays at the top, the last moves down to the
-// common bottom); a column with one widget lets that one grow, when it is an app widget (an iframe that reports its
+// Columns that end together: when columns are nearly as long as the longest, their bottoms line up. The last widget of
+// a column grows when it is an app widget (so the room between widgets stays the same everywhere); otherwise, in a
+// column with two or more widgets, the difference goes between the widgets (the first stays at the top, the last moves
+// down to the common bottom); a column with one widget lets that one grow, when it is an app widget (an iframe that reports its
 // own height; its own background runs on, and Compact Widgets spread the room between their cards). A column can be set to keep its own height (in
 // edit mode, ⇕ under the column; kept per dashboard, by the proxy when there is one). Which ones: from the longest down, until a clear
 // jump (more than JUMP of the longest between one column and the next shorter one) or MAX short of the longest; a
@@ -137,14 +138,16 @@ function run() {
   columns.forEach((column, i) => {
     const gap = tallest - heights[i];
     if (heights[i] < 0 || gap < 1 || heights[i] < floor) return;
-    // two or more widgets: the room goes between them
+    // the last widget an app widget (an iframe that fills what it gets; Compact Widgets stretch their cards): it grows,
+    // so the room between the widgets stays the same in every column; else the room goes between the widgets
     const widgets = [...column.querySelectorAll(':scope > .widget')].filter((w) => w.offsetHeight > 0);
-    if (widgets.length >= 2) {
+    const last = absorber(column);
+    if (widgets.length >= 2 && !(last && widgets[widgets.length - 1].contains(last))) {
       column.style.minHeight = `${tallest}px`;
       column.style.justifyContent = 'space-between';
       return;
     }
-    const frame = absorber(column);
+    const frame = last;
     if (!frame) return;
     frame.style.height = `${baseHeight(frame) + gap}px`;
     frame.dataset.alignExtra = String(gap);
