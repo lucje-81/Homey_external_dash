@@ -47,11 +47,35 @@ function populateDashboardMenu() {
       showDashboard(dashboard.id);
     });
     return item;
-  }), ...carMenuItem(() => toggleDashboardMenu(false)), ...dashboardMenuItems(() => toggleDashboardMenu(false), showDashboard));
+  }), ...fullscreenMenuItem(() => toggleDashboardMenu(false)), ...carMenuItem(() => toggleDashboardMenu(false)),
+  ...dashboardMenuItems(() => toggleDashboardMenu(false), showDashboard));
   $('dashboard-switch').toggleAttribute('data-single', dashboards.length < 2 && !canEditDashboards() && !canUseCarApp());
   refreshCarHint();
   populateDashboardIcons(dashboards);
 }
+
+// Full screen (a phone or tablet browser such as Vivaldi has no button for it): the page fills the screen, without the
+// browser's bars, until the back gesture or this item again. Only where the browser allows it.
+const FULLSCREEN_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg>';
+function fullscreenMenuItem(closeMenu) {
+  const root = document.documentElement;
+  const request = root.requestFullscreen ?? root.webkitRequestFullscreen;
+  if (!request || document.fullscreenEnabled === false) return [];
+  const on = Boolean(document.fullscreenElement ?? document.webkitFullscreenElement);
+  const button = el('button', 'dashboard-menu-action');
+  button.type = 'button';
+  button.setAttribute('role', 'menuitem');
+  button.innerHTML = FULLSCREEN_ICON;
+  button.append(el('span', null, t(on ? 'Leave full screen' : 'Full screen')));
+  button.addEventListener('click', () => {
+    closeMenu();
+    if (on) (document.exitFullscreen ?? document.webkitExitFullscreen)?.call(document);
+    else request.call(root, { navigationUI: 'hide' })?.catch?.(() => {});
+  });
+  return [button];
+}
+// the menu says the right one after entering or leaving it (also with the back gesture)
+document.addEventListener('fullscreenchange', () => populateDashboardMenu());
 
 // The row of symbols: one per dashboard (its symbol, else its first letter), the shown one lit; a last button opens the
 // menu with New, Name and symbol, Delete and the car app, when there is anything in it.
