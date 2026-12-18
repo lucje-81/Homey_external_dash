@@ -74,6 +74,11 @@
           that name. Rename it in the Homey app: Apps → Web Dashboard → Configure.</p>
         <input id="screen-rename" type="text" maxlength="60" autocomplete="off" data-no-i18n hidden>
         <p id="screen-proxy-hint" hidden>A Homey flow can show a dashboard or highlight a widget on this screen by this name (see the README, "Flows").</p>
+        <div id="screen-others" hidden>
+          <label>Other screens</label>
+          <p>Every browser that opened the dashboard. Forget the ones you no longer use; one that opens again comes back.</p>
+          <ul id="screen-list" class="screen-list" data-no-i18n></ul>
+        </div>
       </div>
       <div id="setup-layout" hidden>
         <label class="switch-row" for="fit-toggle">

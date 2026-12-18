@@ -353,12 +353,57 @@ function openSetup(errorText) {
     $('screen-rename').value = state.screenName ?? '';
     $('setup-screen').hidden = !connected || screenId() == null;
     if (connected) drawCarSettings();
+    if (connected && screenId() != null) drawOtherScreens();
   }
   if (location.protocol === 'https:' && config.homeyUrl?.startsWith('http:')) {
     $('setup-error').hidden = false;
     $('setup-error').textContent = 'This page is served over HTTPS, so the Homey address must use HTTPS too.';
   }
   if (!$('setup').open) $('setup').showModal();
+}
+
+// The other screens (Docker proxy), each with when it was last seen and a button to forget it
+async function drawOtherScreens() {
+  const list = $('screen-list');
+  let screens = [];
+  try {
+    screens = await state.client.api('GET', '/local/screens');
+  } catch {
+    $('screen-others').hidden = true;
+    return;
+  }
+  const others = (Array.isArray(screens) ? screens : []).filter((screen) => screen.id !== screenId())
+    .sort((a, b) => (b.lastSeen ?? 0) - (a.lastSeen ?? 0));
+  $('screen-others').hidden = others.length === 0;
+  const ago = (time) => {
+    const days = Math.floor((Date.now() - (time ?? 0)) / 86400000);
+    return days < 1 ? t('today') : days === 1 ? t('yesterday') : t('{n} days ago').replace('{n}', days);
+  };
+  list.replaceChildren(...others.map((screen) => {
+    const row = document.createElement('li');
+    const name = document.createElement('span');
+    name.className = 'screen-list-name';
+    name.textContent = screen.name;
+    const seen = document.createElement('small');
+    seen.textContent = `${t('last seen')} ${ago(screen.lastSeen)}`;
+    name.append(seen);
+    const forget = document.createElement('button');
+    forget.type = 'button';
+    forget.textContent = t('Forget');
+    forget.addEventListener('click', async () => {
+      forget.disabled = true;
+      try {
+        await state.client.api('DELETE', `/local/screens/${screen.id}`);
+        row.remove();
+        if (!list.children.length) $('screen-others').hidden = true;
+      } catch (error) {
+        forget.disabled = false;
+        console.info(`Screen: ${error.message}`);
+      }
+    });
+    row.append(name, forget);
+    return row;
+  }));
 }
 
 $('setup').addEventListener('close', () => {

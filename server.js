@@ -596,6 +596,15 @@ async function handleFrame(req, res, searchParams, info) {
 
 const ALL_SCREENS = 'all';
 let screens = readJson('screens.json', {}); // id → { name, lastSeen }
+// screens never renamed and not seen for two months are forgotten (an old browser, a cleared one): they come back
+// when they open again. A named one stays: a tablet that is never reloaded is not seen again either.
+{
+  const old = Object.keys(screens).filter((id) => !screens[id].named && Date.now() - (screens[id].lastSeen ?? 0) > 60 * 86400000);
+  if (old.length) {
+    for (const id of old) delete screens[id];
+    writeJson('screens.json', screens);
+  }
+}
 const highlights = new Map(); // screen id or 'all' → highlight
 const highlightTimers = new Map(); // highlight id → timer
 const onCloseFlows = new Map(); // highlight id → flow to start when it is closed (onclose)
@@ -845,6 +854,18 @@ async function handleScreens(req, res, pathname) {
     const known = validScreenId(id) && screens[id] != null;
     return send(res, 200, { highlight: highlights.get(known ? id : ALL_SCREENS) ?? null });
   }
+  // Forget a screen (Settings → This screen → Other screens); one that opens again comes back under its browser name
+  const forget = req.method === 'DELETE' && pathname.match(/^\/local\/screens\/([0-9a-f]{32})$/);
+  if (forget) {
+    if (!req.headers.authorization || !isSameOrigin(req)) return send(res, 403, { error: 'Forbidden' });
+    if (screens[forget[1]] == null) return send(res, 404, { error: 'Onbekend scherm' });
+    const { [forget[1]]: gone, ...rest } = screens;
+    screens = rest;
+    highlights.delete(forget[1]);
+    log(`Scherm vergeten: ${gone.name}`);
+    saveScreens();
+    return send(res, 200, {});
+  }
   if (!['POST', 'PUT'].includes(req.method)) return send(res, 405, { error: 'Method not allowed' });
   if (!req.headers.authorization || !isSameOrigin(req)) return send(res, 403, { error: 'Forbidden' });
   let body;
@@ -882,7 +903,7 @@ async function handleScreens(req, res, pathname) {
   if (rename) {
     const name = cleanName(body.name);
     if (screens[rename[1]] == null || name == null) return send(res, 400, { error: 'Onbekend scherm of lege naam' });
-    screens = { ...screens, [rename[1]]: { ...screens[rename[1]], name } };
+    screens = { ...screens, [rename[1]]: { ...screens[rename[1]], name, named: true } };
     saveScreens();
     return send(res, 200, { name });
   }
