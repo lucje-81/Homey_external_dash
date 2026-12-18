@@ -19,6 +19,7 @@ import { $, darkQuery, el } from './dom.js';
 import { DASHBOARD_ICON } from './icons.js';
 import { createClient } from './homey-api.js';
 import { fetchHighlight, isHighlightOpen, showHighlight, watchHighlight } from './highlight.js';
+import { showMessage } from './message-popup.js';
 import { initKiosk, isKiosk, kioskHome, resetIdle, screenState, setKiosk, settleKioskHome } from './kiosk.js';
 import { createPairing } from './pairing.js';
 import { createRealtime, loadScript } from './realtime.js';
@@ -218,6 +219,14 @@ function watchHomey() {
       if (data?.screenId !== 'all' && data?.screenId !== screenId()) return;
       resetIdle();
       showDashboard(data?.dashboardId);
+    });
+    // A message from a flow (message-popup.js), with the dashboard it names
+    state.realtime.on(appUri(), 'message', (data) => {
+      if (data?.screenId !== 'all' && data?.screenId !== screenId()) return;
+      if (!data.text) return;
+      resetIdle();
+      if (data.dashboardId && state.dashboards[data.dashboardId]) showDashboard(data.dashboardId);
+      showMessage(data);
     });
   }
   // A widget on this dashboard that is to run another way (sandboxed, with storage or trusted) is loaded again.

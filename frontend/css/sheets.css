@@ -433,3 +433,25 @@ textarea.ws-input { min-height: 140px; resize: vertical; }
 .icon-choice.is-none { font-size: 12px; font-weight: 600; }
 .icon-choice.is-selected { box-shadow: inset 0 0 0 2px var(--shortcut); background: color-mix(in srgb, var(--shortcut) 18%, var(--control)); }
 .icon-own { padding: 10px 16px 14px; font-size: 15px; }
+
+/* Messages from flows (message-popup.js): cards at the top, above everything, coloured by kind */
+.messages { position: fixed; z-index: 2000; top: max(14px, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%);
+  width: min(560px, calc(100vw - 24px)); display: flex; flex-direction: column; gap: 10px; pointer-events: none; }
+.message { --c: #2f8fdd; position: relative; overflow: hidden; pointer-events: auto; display: grid; grid-template-columns: auto 1fr; align-items: center;
+  column-gap: 14px; row-gap: 2px; width: 100%; padding: 16px 18px 18px; border: 0; border-radius: 20px; text-align: left; cursor: pointer;
+  font: inherit; color: var(--text-primary); background: color-mix(in srgb, var(--c) 16%, var(--card, #1d1e22));
+  box-shadow: 0 12px 40px rgb(0 0 0 / .35), inset 0 0 0 1.5px color-mix(in srgb, var(--c) 55%, transparent);
+  animation: message-in .28s cubic-bezier(.2,.9,.3,1.2); transition: opacity .25s, transform .25s; }
+.message.is-warning { --c: #e0952a; }
+.message.is-alarm { --c: #e0494a; animation: message-in .28s cubic-bezier(.2,.9,.3,1.2), message-pulse 1.4s ease-in-out .3s infinite; }
+.message-icon { grid-row: span 2; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%;
+  background: color-mix(in srgb, var(--c) 22%, transparent); color: var(--c); }
+.message-icon svg { width: 26px; height: 26px; }
+.message-text { font-size: 19px; font-weight: 700; line-height: 1.25; overflow-wrap: anywhere; }
+.message-hint { font-size: 12.5px; color: var(--text-secondary); }
+.message-time { position: absolute; left: 0; bottom: 0; height: 4px; width: 100%; background: var(--c); opacity: .7; transform-origin: left;
+  animation: message-time linear forwards; }
+.message.is-gone { opacity: 0; transform: translateY(-12px) scale(.97); }
+@keyframes message-in { from { opacity: 0; transform: translateY(-18px) scale(.96); } }
+@keyframes message-time { to { transform: scaleX(0); } }
+@keyframes message-pulse { 50% { box-shadow: 0 12px 40px rgb(0 0 0 / .35), inset 0 0 0 3px var(--c); } }

@@ -241,6 +241,18 @@ De **flow-sleutel** staat bij het starten in het logboek (`docker compose logs |
 - Een fout (onbekend dashboard, widget of scherm) geeft een melding met wat er wel bestaat.
 - Wie op een scherm het uitlichten sluit, sluit het op alle schermen.
 
+## Meldingen vanuit een flow
+
+Een pop-up bovenop het dashboard, op één scherm of op alle schermen, met of zonder geluid.
+
+- **Met Compact Widgets** (vanaf 0.35): de actiekaart *Toon melding op het webdashboard*. Kies de tekst (tags mogen),
+  het scherm (de namen uit *Instellingen* → *Dit scherm*, of *Alle schermen*), de soort (info, waarschuwing, alarm),
+  hoe lang hij blijft (0 = tot je erop tikt), geluid aan of uit en eventueel een dashboard dat mee opengaat. De
+  container vertelt de app zelf welke schermen en dashboards er zijn; geen sleutel nodig.
+- **Met een HTTP-verzoek:** `http://<ip>:8080/flow/message?key=<sleutel>&text=Wasmachine%20klaar&screen=Gangtablet&kind=info&seconds=10&sound=on&dashboard=Woonkamer`
+- Tik op een melding om ze te sluiten; een balkje onderaan toont hoe lang ze nog blijft. Geluid kan pas nadat het scherm
+  één keer aangeraakt werd (zo werken browsers).
+
 ## Auto-app (Android Auto)
 
 Met de app **Homey Auto** ([github.com/lucje-81/homey_android_auto](https://github.com/lucje-81/homey_android_auto))
