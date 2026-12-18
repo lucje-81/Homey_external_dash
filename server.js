@@ -623,6 +623,46 @@ function listScreens() {
 function saveScreens() {
   writeJson('screens.json', screens);
   realtimeNamespace.to(LOCAL_URI).emit(LOCAL_URI, 'screens', listScreens());
+  reportToCompactWidgets();
+}
+
+// Messages: a pop-up on one screen or all of them, from the Flow card of the Compact Widgets app (its realtime event
+// dashboard-message) or from /flow/message. That app is told which screens and dashboards exist, for the card's choices.
+const COMPACT_WIDGETS_URI = 'homey:app:compact.widgets';
+let reportTimer = null;
+function reportToCompactWidgets() {
+  clearTimeout(reportTimer);
+  reportTimer = setTimeout(async () => {
+    try {
+      const dashboards = await homeyGet('/api/manager/dashboards/dashboard').catch(() => ({}));
+      await homeyRequest('PUT', '/api/app/compact.widgets/web-dashboard', {
+        screens: listScreens().map((screen) => ({ id: screen.id, name: screen.name })),
+        dashboards: Object.values(dashboards ?? {}).map((dashboard) => ({ id: dashboard.id, name: dashboard.name })),
+      });
+    } catch (error) {
+      // Compact Widgets not installed, or too old for messages: nothing to tell it
+      if (!/ 404/.test(error.message)) log(`Compact Widgets: schermen doorgeven mislukt: ${error.message}`);
+    }
+  }, 2000);
+}
+
+async function showMessage(input) {
+  const text = String(input.text ?? '').trim().slice(0, 500);
+  if (!text) throw Object.assign(new Error('Geen tekst (text)'), { status: 400 });
+  const target = screenTarget(input.screen);
+  const seconds = Number(input.seconds);
+  const message = {
+    id: crypto.randomBytes(6).toString('hex'),
+    text,
+    kind: ['info', 'warning', 'alarm'].includes(norm(input.kind)) ? norm(input.kind) : 'info',
+    seconds: Number.isFinite(seconds) && input.seconds !== '' ? Math.max(0, Math.min(3600, Math.round(seconds))) : 10,
+    sound: !['off', 'uit', 'false', '0', 'no', 'nee'].includes(norm(input.sound)),
+    screenId: target,
+  };
+  if (input.dashboard) message.dashboardId = (await findDashboard(String(input.dashboard))).id;
+  realtimeNamespace.to(LOCAL_URI).emit(LOCAL_URI, 'message', message);
+  log(`Melding op ${target === ALL_SCREENS ? 'alle schermen' : screens[target].name}: ${text.slice(0, 60)}`);
+  return { ok: true };
 }
 
 function announceHighlights() {
@@ -784,6 +824,7 @@ async function handleFlow(req, res, pathname, searchParams) {
     if (pathname === '/flow/highlight') return send(res, 200, await flowHighlight(params));
     if (pathname === '/flow/close-highlight') return send(res, 200, flowCloseHighlight(params));
     if (pathname === '/flow/screens') return send(res, 200, listScreens());
+    if (pathname === '/flow/message') return send(res, 200, await showMessage(Object.fromEntries(params)));
     return send(res, 404, { error: 'Onbekende flow-actie' });
   } catch (error) {
     log(`Flow ${pathname}: ${error.message}`);
@@ -1214,6 +1255,14 @@ server.listen(config.port, () => {
   if (!config.password) log('Let op: geen DASHBOARD_PASSWORD ingesteld; iedereen op je netwerk kan het dashboard openen en bedienen.');
   log(`Flow-sleutel (voor /flow/...): ${flowKey}`);
   homey.start();
+  // the Flow card of Compact Widgets: its messages, and the screens and dashboards it may offer
+  homey.retain(COMPACT_WIDGETS_URI);
+  homey.on('event', (uri, event, data) => {
+    if (uri !== COMPACT_WIDGETS_URI || event !== 'dashboard-message' || data == null) return;
+    showMessage(data).catch((error) => log(`Melding van Compact Widgets: ${error.message}`));
+  });
+  homey.on('up', () => reportToCompactWidgets());
+  setInterval(reportToCompactWidgets, 30 * 60 * 1000).unref();
   doorbellCast.start();
 });
 

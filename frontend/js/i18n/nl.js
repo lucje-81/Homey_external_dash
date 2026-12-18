@@ -372,6 +372,7 @@ export const NL = {
   'Sound on': 'Geluid aan',
   'Sound off': 'Geluid uit',
   Talk: 'Spreken',
+  'Tap to close': 'Tik om te sluiten',
   'Copy widget': 'Widget kopiëren',
   'Duplicate widget': 'Widget dupliceren',
   'Paste': 'Plakken',
