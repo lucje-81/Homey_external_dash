@@ -639,12 +639,19 @@ function reportToCompactWidgets() {
         screens: listScreens().map((screen) => ({ id: screen.id, name: screen.name })),
         dashboards: Object.values(dashboards ?? {}).map((dashboard) => ({ id: dashboard.id, name: dashboard.name })),
       });
+      if (reportFailed) log('Compact Widgets: schermen en dashboards doorgegeven');
+      reportFailed = false;
     } catch (error) {
-      // Compact Widgets not installed, or too old for messages: nothing to tell it
-      if (!/ 404/.test(error.message)) log(`Compact Widgets: schermen doorgeven mislukt: ${error.message}`);
+      // Compact Widgets not installed (yet), or too old for messages: said once, tried again every two minutes
+      if (!reportFailed) log(`Compact Widgets: schermen doorgeven lukt niet (${error.message.slice(0, 120)}); opnieuw om de 2 minuten`);
+      reportFailed = true;
+      clearTimeout(reportRetry);
+      reportRetry = setTimeout(reportToCompactWidgets, 2 * 60 * 1000);
     }
   }, 2000);
 }
+let reportFailed = false;
+let reportRetry = null;
 
 async function showMessage(input) {
   const text = String(input.text ?? '').trim().slice(0, 500);
@@ -867,6 +874,8 @@ async function handleScreens(req, res, pathname) {
       highlights.set(body.id, everywhere);
       announceHighlights();
     }
+    // a screen that opens: the app may have been installed or updated since
+    if (reportFailed) reportToCompactWidgets();
     return send(res, 200, { name: screens[body.id].name });
   }
   const rename = pathname.match(/^\/local\/screens\/([0-9a-f]{32})$/);
