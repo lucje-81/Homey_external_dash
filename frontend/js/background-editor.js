@@ -10,7 +10,7 @@ export const BACKGROUND_DEFAULTS = { bg: '', bgOpacity: 40, bgBlur: 0, bgFit: 'c
 const TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
 
 // where the picture is served: an uploaded one by the proxy, else its own address
-export const backgroundUrl = (bg) => (/^[a-f0-9]{20}\.(?:jpg|png|webp|gif)$/.test(bg ?? '') ? `/backgrounds/${bg}` : (bg || ''));
+export const backgroundUrl = (bg) => (/^[a-f0-9]{20}\.(?:jpg|png|webp|gif|svg)$/.test(bg ?? '') ? `/backgrounds/${bg}` : (bg || ''));
 
 // A widget's picture: its body's ::before (css), from custom properties, so the widget may redraw its body freely
 export function applyWidgetBackground(body, layout) {
