@@ -8,6 +8,7 @@ import { el, toast } from './dom.js';
 import { t } from './i18n.js';
 import { CHEVRON_RIGHT, CLOSE_ICON, DASHBOARD_ICON, PASTE_ICON, PLUS_CIRCLE_ICON, SEARCH_ICON, TRASH_ICON } from './icons.js';
 import { backgroundEditor } from './background-editor.js';
+import { canUseFloorplans, deleteFloorplan, newFloorplan, saveFloorplan } from './floorplan.js';
 import { canChooseLayout, saveWidgetLayout, widgetLayout } from './widget-layout.js';
 import { copiedWidget, offClipboardChange, onClipboardChange, pasteWidget } from './widget-clipboard.js';
 import { openWidgetSettings } from './sheets/widget-settings.js';
@@ -270,7 +271,7 @@ export function addColumnButton(dashboardId) {
 
 // The name of a dashboard and its symbol (for the row of symbols at the top, see dashboard-icons.js). Resolves to
 // { name, icon }, or null when the sheet is closed.
-function askName(titleText, initial, confirmLabel, initialIcon = '', background = null) {
+function askName(titleText, initial, confirmLabel, initialIcon = '', background = null, chooseKind = false) {
   return new Promise((resolve) => {
     const { dialog, content } = sheet(titleText);
     const group = section(content);
@@ -303,6 +304,23 @@ function askName(titleText, initial, confirmLabel, initialIcon = '', background 
     mark();
     // a picture behind the whole dashboard (only in this web dashboard): changes `background` in place
     if (background) backgroundEditor(section(content, t('Background')), background, { fit: true });
+    // a new dashboard: columns of widgets, or a floor plan (floorplan.js, only in this web dashboard)
+    let kind = 'columns';
+    if (chooseKind && canUseFloorplans()) {
+      const kinds = section(content, t('Kind'));
+      const choices = el('div', 'kind-picker');
+      for (const [id, label, hint] of [['columns', t('Columns with widgets'), t('As in the Homey app')], ['floorplan', t('Floor plan'), t('A picture of your home with the devices on it, full screen; only in this web dashboard')]]) {
+        const b = el('button', `kind-choice${id === kind ? ' is-selected' : ''}`);
+        b.type = 'button';
+        b.append(el('b', null, label), el('span', null, hint));
+        b.addEventListener('click', () => {
+          kind = id;
+          choices.querySelectorAll('.kind-choice').forEach((c) => c.classList.toggle('is-selected', c === b));
+        });
+        choices.append(b);
+      }
+      kinds.append(choices);
+    }
 
     const button = el('button', 'round-button primary edit-extra-confirm', confirmLabel);
     button.type = 'button';
@@ -311,7 +329,7 @@ function askName(titleText, initial, confirmLabel, initialIcon = '', background 
     const confirm = () => {
       const name = input.value.trim();
       if (!name) return input.focus();
-      result = { name, icon };
+      result = { name, icon, kind };
       dialog.close();
     };
     button.addEventListener('click', confirm);
@@ -324,17 +342,18 @@ function askName(titleText, initial, confirmLabel, initialIcon = '', background 
 }
 
 async function createDashboard(show) {
-  const answer = await askName(t('New Dashboard'), '', t('Create'));
+  const answer = await askName(t('New Dashboard'), '', t('Create'), '', null, true);
   if (!answer) return;
-  const { name, icon } = answer;
+  const { name, icon, kind } = answer;
   const template = state.dashboards[state.dashboardId]?.columns ?? [];
-  const count = Math.max(1, Math.min(template.length || 3, 6));
+  const count = kind === 'floorplan' ? 1 : Math.max(1, Math.min(template.length || 3, 6));
   const columns = Array.from({ length: count }, () => newColumn(template));
   try {
     const created = await state.client.api('POST', '/api/manager/dashboards/dashboard', { name, columns });
     if (created?.id) {
       state.dashboards[created.id] = created;
       if (icon) await saveDashboardIcon(created.id, icon).catch((error) => toast(error.message));
+      if (kind === 'floorplan') await saveFloorplan(created.id, newFloorplan()).catch((error) => toast(error.message));
       show(created.id);
     }
   } catch (error) {
@@ -368,6 +387,7 @@ async function renameDashboard(id) {
 async function deleteDashboard(id) {
   try {
     await state.client.api('DELETE', `/api/manager/dashboards/dashboard/${encodeURIComponent(id)}`);
+    await deleteFloorplan(id);
     // Homey announces the deletion (dashboard.delete), which picks another dashboard.
   } catch (error) {
     toast(error.status === 403 ? t(NO_EDIT_PERMISSION) : error.message);

@@ -26,6 +26,7 @@ export function setEditing(on) {
   setEditingLabel();
   alignColumns();
   $('edit-button').classList.toggle('is-done', on);
+  document.dispatchEvent(new CustomEvent('editing-change', { detail: on }));
 }
 
 // Words on the Edit and Settings buttons; with the row of symbols at the top, symbols (the words as tooltips)

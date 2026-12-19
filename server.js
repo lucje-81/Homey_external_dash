@@ -454,6 +454,21 @@ function validBackground(value) {
   }
 }
 let widgetLayout = readJson('widget-layout.json', {});
+// Floor plans (frontend/js/floorplan.js): a Homey dashboard shown as plans instead of columns. Per dashboard id:
+// { showNames, floors: [{ id, name, image, markers: [{ id, deviceId, x, y }] }] }, x and y from 0 to 1 on the picture.
+let floorplans = readJson('floorplans.json', {});
+function cleanFloorplan(body) {
+  const id = (value) => typeof value === 'string' && /^[\w-]{1,64}$/.test(value);
+  const floors = (Array.isArray(body?.floors) ? body.floors : []).slice(0, 12).filter((floor) => id(floor?.id)).map((floor) => ({
+    id: floor.id,
+    name: String(floor.name ?? '').slice(0, 40),
+    image: /^[a-f0-9]{20}\.(?:jpg|png|webp|gif)$/.test(floor.image ?? '') ? floor.image : '',
+    markers: (Array.isArray(floor.markers) ? floor.markers : []).slice(0, 300)
+      .filter((m) => id(m?.id) && id(m?.deviceId) && Number.isFinite(m.x) && Number.isFinite(m.y))
+      .map((m) => ({ id: m.id, deviceId: m.deviceId, x: Math.min(1, Math.max(0, m.x)), y: Math.min(1, Math.max(0, m.y)) })),
+  }));
+  return { showNames: body?.showNames !== false, floors };
+}
 // A symbol per dashboard (an emoji, chosen when it is made or renamed), for the row of symbols at the top
 let dashboardIcons = readJson('dashboard-icons.json', {});
 // The order of the dashboards, as dragged in the row of symbols (an array of ids)
@@ -1006,6 +1021,26 @@ async function handleLocal(req, res, pathname) {
     writeJson('dashboard-icons.json', dashboardIcons);
     realtimeNamespace.to(LOCAL_URI).emit(LOCAL_URI, 'dashboard-icons', dashboardIcons);
     return send(res, 200, dashboardIcons);
+  }
+  if (pathname === '/local/floorplans' && req.method === 'GET') return send(res, 200, floorplans);
+  const floorplanMatch = pathname.match(/^\/local\/floorplans\/([\w-]{1,64})$/);
+  if (floorplanMatch && (req.method === 'PUT' || req.method === 'DELETE')) {
+    if (!req.headers.authorization || !isSameOrigin(req)) return send(res, 403, { error: 'Forbidden' });
+    const next = { ...floorplans };
+    if (req.method === 'DELETE') delete next[floorplanMatch[1]];
+    else {
+      let body;
+      try {
+        body = JSON.parse(await readBody(req, 256 * 1024));
+      } catch {
+        return send(res, 400, { error: 'Ongeldige JSON' });
+      }
+      next[floorplanMatch[1]] = cleanFloorplan(body);
+    }
+    floorplans = next;
+    writeJson('floorplans.json', floorplans);
+    realtimeNamespace.to(LOCAL_URI).emit(LOCAL_URI, 'floorplans', floorplans);
+    return send(res, 200, floorplans);
   }
   if (pathname === '/local/widget-layout' && req.method === 'GET') return send(res, 200, widgetLayout);
   const layoutMatch = pathname.match(/^\/local\/widget-layout\/([\w-]{1,64})$/);
