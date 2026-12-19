@@ -7,6 +7,7 @@
 // usual column width and zoomed to fit (media widgets marked `fill` stretch to the screen instead). Not the browser's
 // full-screen mode: that needs a tap. Only when served by the app.
 
+import { boardZoom } from './fit.js';
 import { appPath, appUri, bridged } from './app-bridge.js';
 import { loadData } from './data.js';
 import { $, el } from './dom.js';
@@ -77,7 +78,7 @@ export function isHighlightOpen() {
 function fit() {
   if (shown == null) return;
   const { section, live } = shown;
-  const outer = live ? parseFloat($('board').style.zoom) || 1 : 1;
+  const outer = live ? boardZoom() : 1;
   section.style.zoom = '';
   section.style.removeProperty('--unzoom');
   let zoom = 1;

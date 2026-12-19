@@ -132,6 +132,9 @@ html.kiosk, .kiosk body { overscroll-behavior: none; }
 }
 /* Fit to width (js/fit.js): columns keep their full width and the board is zoomed out to fit instead. */
 .fit .board { --column-width: 440px; }
+/* the same with a transform (Safari, iPad): the wider board must not make the page scroll sideways */
+.fit-scaled body { overflow-x: clip; }
+.fit-scaled .board { transform-origin: 0 0; overflow-x: visible; }
 .column { flex: 0 0 var(--column-width); display: flex; flex-direction: column; gap: 28px; min-width: 0; scroll-snap-align: start; }
 /* Auto margins centre the columns when they fit and collapse to zero when they overflow. */
 .column:first-child { margin-left: auto; }
