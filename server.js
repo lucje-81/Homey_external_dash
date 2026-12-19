@@ -14,6 +14,7 @@
 // With DASHBOARD_PASSWORD set, browsers sign in once and get a long-lived session cookie.
 
 const crypto = require('node:crypto');
+const floorplanDxf = require('./floorplan-dxf.js');
 const fs = require('node:fs');
 const http = require('node:http');
 const https = require('node:https');
@@ -462,7 +463,13 @@ function cleanFloorplan(body) {
   const floors = (Array.isArray(body?.floors) ? body.floors : []).slice(0, 12).filter((floor) => id(floor?.id)).map((floor) => ({
     id: floor.id,
     name: String(floor.name ?? '').slice(0, 40),
-    image: /^[a-f0-9]{20}\.(?:jpg|png|webp|gif)$/.test(floor.image ?? '') ? floor.image : '',
+    image: /^[a-f0-9]{20}\.(?:jpg|png|webp|gif|svg)$/.test(floor.image ?? '') ? floor.image : '',
+    // drawn from a DXF: the drawing, the layers shown and the lines' colour, to draw it again with other layers
+    ...(floor.dxf && /^[a-f0-9]{20}\.dxf$/.test(floor.dxf.source ?? '') ? { dxf: {
+      source: floor.dxf.source,
+      layers: (Array.isArray(floor.dxf.layers) ? floor.dxf.layers : []).filter((name) => typeof name === 'string').slice(0, 2000).map((name) => name.slice(0, 255)),
+      lines: ['light', 'dark', 'colors'].includes(floor.dxf.lines) ? floor.dxf.lines : 'light',
+    } } : {}),
     markers: (Array.isArray(floor.markers) ? floor.markers : []).slice(0, 300)
       .filter((m) => id(m?.id) && id(m?.deviceId) && Number.isFinite(m.x) && Number.isFinite(m.y))
       .map((m) => ({ id: m.id, deviceId: m.deviceId, x: Math.min(1, Math.max(0, m.x)), y: Math.min(1, Math.max(0, m.y)) })),
@@ -1207,13 +1214,67 @@ async function handle(req, res) {
     fs.writeFileSync(path.join(backgroundDir, file), data);
     return send(res, 200, { file });
   }
-  const backgroundMatch = pathname.match(/^\/backgrounds\/([a-f0-9]{20}\.(?:jpg|png|webp|gif))$/);
+  // A floor plan from a DXF drawing (floorplan-dxf.js): kept, its layers listed; then drawn as SVG with chosen layers
+  if (pathname === '/local/floorplan-dxf' && req.method === 'POST') {
+    if (!isAuthenticated(req)) return send(res, 401, { error: 'Niet aangemeld' });
+    if (!req.headers.authorization || !isSameOrigin(req)) return send(res, 403, { error: 'Forbidden' });
+    let data;
+    try {
+      data = await readBinary(req, 40 * 1024 * 1024);
+    } catch {
+      return send(res, 413, { error: 'De tekening is groter dan 40 MB' });
+    }
+    const text = data.toString('utf8');
+    if (!/^\s*0\s*\r?\n\s*SECTION/.test(text)) return send(res, 415, { error: 'Dit is geen DXF-bestand (een DWG eerst als DXF bewaren)' });
+    try {
+      const layers = floorplanDxf.layersOf(text);
+      const source = `${crypto.createHash('sha256').update(data).digest('hex').slice(0, 20)}.dxf`;
+      fs.mkdirSync(backgroundDir, { recursive: true });
+      fs.writeFileSync(path.join(backgroundDir, source), data);
+      return send(res, 200, { source, layers });
+    } catch (error) {
+      return send(res, 400, { error: `De tekening kon niet gelezen worden: ${error.message}` });
+    }
+  }
+  // the layers of a drawing kept earlier (to choose other ones)
+  if (pathname === '/local/floorplan-dxf' && req.method === 'GET') {
+    if (!isAuthenticated(req)) return send(res, 401, { error: 'Niet aangemeld' });
+    const source = new URL(req.url, 'http://local').searchParams.get('source') ?? '';
+    if (!/^[a-f0-9]{20}\.dxf$/.test(source) || !fs.existsSync(path.join(backgroundDir, source))) return send(res, 404, { error: 'Tekening niet gevonden' });
+    return send(res, 200, { source, layers: floorplanDxf.layersOf(fs.readFileSync(path.join(backgroundDir, source), 'utf8')) });
+  }
+  if (pathname === '/local/floorplan-dxf/render' && req.method === 'POST') {
+    if (!isAuthenticated(req)) return send(res, 401, { error: 'Niet aangemeld' });
+    if (!req.headers.authorization || !isSameOrigin(req)) return send(res, 403, { error: 'Forbidden' });
+    let body;
+    try {
+      body = JSON.parse(await readBody(req, 64 * 1024));
+    } catch {
+      return send(res, 400, { error: 'Ongeldige JSON' });
+    }
+    if (!/^[a-f0-9]{20}\.dxf$/.test(body?.source ?? '') || !fs.existsSync(path.join(backgroundDir, body.source))) return send(res, 404, { error: 'Tekening niet gevonden' });
+    try {
+      const svg = floorplanDxf.render(fs.readFileSync(path.join(backgroundDir, body.source), 'utf8'), {
+        layers: (Array.isArray(body.layers) ? body.layers : []).filter((name) => typeof name === 'string').slice(0, 2000),
+        lines: ['light', 'dark', 'colors'].includes(body.lines) ? body.lines : 'light',
+      });
+      const image = `${crypto.createHash('sha256').update(svg).digest('hex').slice(0, 20)}.svg`;
+      fs.writeFileSync(path.join(backgroundDir, image), svg);
+      return send(res, 200, { image });
+    } catch (error) {
+      return send(res, error.status ?? 500, { error: error.message });
+    }
+  }
+  const backgroundMatch = pathname.match(/^\/backgrounds\/([a-f0-9]{20}\.(?:jpg|png|webp|gif|svg))$/);
   if (backgroundMatch) {
     if (!isAuthenticated(req)) return send(res, 401, { error: 'Niet aangemeld' });
     const file = path.join(backgroundDir, backgroundMatch[1]);
     if (!fs.existsSync(file)) return send(res, 404, { error: 'Niet gevonden' });
-    const type = Object.keys(BACKGROUND_TYPES).find((key) => BACKGROUND_TYPES[key] === backgroundMatch[1].split('.').pop());
-    res.writeHead(200, { 'Content-Type': type, 'Cache-Control': 'private, max-age=31536000, immutable' });
+    const ext = backgroundMatch[1].split('.').pop();
+    const type = ext === 'svg' ? 'image/svg+xml' : Object.keys(BACKGROUND_TYPES).find((key) => BACKGROUND_TYPES[key] === ext);
+    // an SVG (a drawn floor plan) only as a picture: nothing in it may run or load
+    const extra = ext === 'svg' ? { 'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; sandbox", 'X-Content-Type-Options': 'nosniff' } : {};
+    res.writeHead(200, { 'Content-Type': type, 'Cache-Control': 'private, max-age=31536000, immutable', ...extra });
     return fs.createReadStream(file).pipe(res);
   }
   if (pathname === '/energy/widget') {

@@ -103,6 +103,10 @@ curl -H "Authorization: Bearer <sleutel>" <HOMEY_URL>/api/manager/system/
   om ze aan of uit te zetten, houd ze ingedrukt (of tik op een ander toestel) voor de pop-up met alle instellingen.
   Lampen die branden lichten geel op, thermostaten en temperatuursensoren tonen de temperatuur, een open deur of raam
   wordt rood, beweging blauw. De plattegronden blijven in de datamap van de container; de Homey-app toont dit dashboard leeg.
+  **DXF:** sleep een DXF-tekening op de verdieping (of kies ze met *Afbeelding plattegrond*): kies welke lagen meekomen
+  (maatvoering, arcering en meubilair staan eerst uit) en de kleur van de lijnen (licht, donker op wit, of de kleuren van
+  de tekening). De server maakt er een scherpe SVG van, met de teksten; *Lagen* kiest later andere lagen. Een DWG eerst
+  als DXF bewaren (in je CAD-programma, of met het gratis DWG TrueView).
 - **Achtergronden:** *Bewerken* → dashboardmenu → *Naam, symbool en achtergrond*: een afbeelding achter het hele dashboard;
   bij een widget onder *Widget bewerken* → *Achtergrond* een afbeelding achter die widget. Sleep een afbeelding (JPEG,
   PNG, WebP, GIF, tot 12 MB) op het vak, tik erop om er een te kiezen, of geef een webadres. Daarna: hoe zichtbaar

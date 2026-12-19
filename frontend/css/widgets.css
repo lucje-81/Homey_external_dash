@@ -791,3 +791,10 @@ html.floorplan .board { display: block; overflow: hidden; padding: 0 16px 16px; 
   background: var(--tile); color: var(--text-primary); font: inherit; text-align: left; cursor: pointer; }
 .kind-choice span { font-size: 12.5px; color: var(--text-secondary); }
 .kind-choice.is-selected { border-color: var(--shortcut, #2f8fdd); }
+
+/* the layers of a DXF drawing (floorplan.js) */
+.fp-quick { display: flex; gap: 8px; margin: 4px 0 8px; }
+.fp-layer { gap: 10px; cursor: pointer; }
+.fp-layer .ws-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fp-colours { display: flex; flex-direction: column; gap: 8px; margin: 4px 0 14px; }
+.fp-colour { display: flex; align-items: center; gap: 8px; cursor: pointer; }

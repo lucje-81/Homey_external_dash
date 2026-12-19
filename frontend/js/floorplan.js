@@ -146,6 +146,8 @@ export function renderFloorplan(board, dashboardId) {
     };
     button(t('Add device'), () => pickDevice());
     button(t('Plan picture'), () => chooser.click());
+    // drawn from a DXF: choose other layers or another colour
+    if (floor()?.dxf) button(t('Layers'), () => chooseLayers(floor().dxf.source, null, floor().dxf));
     const names = el('label', 'fp-names');
     const check = el('input');
     check.type = 'checkbox';
@@ -182,11 +184,12 @@ export function renderFloorplan(board, dashboardId) {
   // ----- the plan's picture: chosen or dropped (edit mode) -----
   const chooser = el('input');
   chooser.type = 'file';
-  chooser.accept = 'image/jpeg,image/png,image/webp,image/gif';
+  chooser.accept = 'image/jpeg,image/png,image/webp,image/gif,.dxf';
   chooser.hidden = true;
   root.append(chooser);
   const takePicture = async (file) => {
     if (!file) return;
+    if (/\.dxf$/i.test(file.name)) return takeDrawing(file);
     root.classList.add('is-busy');
     try {
       floor().image = await uploadPicture(file);
@@ -209,8 +212,106 @@ export function renderFloorplan(board, dashboardId) {
     stageWrap.classList.remove('is-over');
     if (!isEditing()) return;
     event.preventDefault();
-    takePicture([...(event.dataTransfer?.files ?? [])].find((file) => file.type.startsWith('image/')));
+    takePicture([...(event.dataTransfer?.files ?? [])].find((file) => file.type.startsWith('image/') || /\.dxf$/i.test(file.name)));
   });
+
+  // ----- a DXF drawing: kept by the server, its layers chosen here, drawn as a sharp SVG -----
+  const api = async (method, url, body, type = 'application/json') => {
+    const response = await fetch(url, {
+      method,
+      headers: { 'Content-Type': type, Authorization: 'Bearer proxy' },
+      credentials: 'same-origin',
+      body: body == null ? undefined : (type === 'application/json' ? JSON.stringify(body) : body),
+    });
+    const answer = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(answer.error || `${response.status}`);
+    return answer;
+  };
+  const takeDrawing = async (file) => {
+    root.classList.add('is-busy');
+    toast(t('Reading the drawing…'));
+    try {
+      const { source, layers } = await api('POST', '/local/floorplan-dxf', file, 'application/octet-stream');
+      chooseLayers(source, layers, null);
+    } catch (error) {
+      toast(error.message);
+    } finally {
+      root.classList.remove('is-busy');
+    }
+  };
+  // which layers, and in which colour the lines; then the floor gets the drawn plan
+  const chooseLayers = async (source, layers, current) => {
+    if (!layers) {
+      try {
+        ({ layers } = await api('GET', `/local/floorplan-dxf?source=${encodeURIComponent(source)}`));
+      } catch (error) {
+        return toast(error.message);
+      }
+    }
+    const on = new Set(current ? current.layers : layers.filter((layer) => layer.on).map((layer) => layer.name));
+    let lines = current?.lines ?? 'light';
+    const dialog = el('dialog', 'widget-settings fp-picker');
+    const header = el('div', 'ws-header');
+    const close = el('button', 'sheet-close', '×');
+    close.type = 'button';
+    close.addEventListener('click', () => dialog.close());
+    header.append(close, el('h2', 'ws-title', t('Layers of the drawing')), el('span', 'ws-action-spacer'));
+    const content = el('div', 'ws-content');
+    const quick = el('div', 'fp-quick');
+    const all = el('button', 'round-button', t('All'));
+    const none = el('button', 'round-button', t('None'));
+    [all, none].forEach((b) => { b.type = 'button'; quick.append(b); });
+    const list = el('div', 'ws-group fp-list');
+    const boxes = layers.map((layer) => {
+      const row = el('label', 'ws-row fp-layer');
+      const box = el('input');
+      box.type = 'checkbox';
+      box.checked = on.has(layer.name);
+      box.value = layer.name;
+      row.append(box, el('span', 'ws-label', layer.name), el('span', 'ws-value', String(layer.count)));
+      list.append(row);
+      return box;
+    });
+    all.addEventListener('click', () => boxes.forEach((b) => { b.checked = true; }));
+    none.addEventListener('click', () => boxes.forEach((b) => { b.checked = false; }));
+    const colours = el('div', 'fp-colours');
+    for (const [id, label] of [['light', t('Light lines')], ['dark', t('Dark lines on white')], ['colors', t('Colours of the drawing')]]) {
+      const choice = el('label', 'fp-colour');
+      const radio = el('input');
+      radio.type = 'radio';
+      radio.name = 'fp-lines';
+      radio.checked = id === lines;
+      radio.addEventListener('change', () => { lines = id; });
+      choice.append(radio, el('span', null, label));
+      colours.append(choice);
+    }
+    const make = el('button', 'round-button primary edit-extra-confirm', t('Make the plan'));
+    make.type = 'button';
+    make.addEventListener('click', async () => {
+      const chosen = boxes.filter((b) => b.checked).map((b) => b.value);
+      if (chosen.length === 0) return toast(t('Choose at least one layer'));
+      make.disabled = true;
+      try {
+        const { image } = await api('POST', '/local/floorplan-dxf/render', { source, layers: chosen, lines });
+        floor().image = image;
+        floor().dxf = { source, layers: chosen, lines };
+        save(true);
+        dialog.close();
+        drawBar();
+        drawFloor();
+      } catch (error) {
+        toast(error.message);
+        make.disabled = false;
+      }
+    });
+    content.append(el('p', 'ws-hint', t('Leave out what makes the plan busy, such as dimensions, hatching or furniture.')), quick, list,
+      el('h3', 'ws-section', t('Lines')), colours, make);
+    dialog.append(header, content);
+    dialog.addEventListener('close', () => dialog.remove());
+    dialog.addEventListener('click', (event) => { if (event.target === dialog) dialog.close(); });
+    document.body.append(dialog);
+    dialog.showModal();
+  };
 
   // ----- the floor: picture and devices -----
   let markerCleanups = [];
@@ -224,7 +325,7 @@ export function renderFloorplan(board, dashboardId) {
     const empty = root.querySelector('.fp-empty');
     empty?.remove();
     if (!f?.image) {
-      const hint = el('div', 'fp-empty', isEditing() ? t('Drop a picture of this floor here, or use Plan picture') : t('No plan yet: tap Edit, then drop a picture of this floor here'));
+      const hint = el('div', 'fp-empty', isEditing() ? t('Drop a picture or a DXF drawing of this floor here, or use Plan picture') : t('No plan yet: tap Edit, then drop a picture of this floor here'));
       stageWrap.append(hint);
     }
     for (const marker of f?.markers ?? []) drawMarker(marker);
