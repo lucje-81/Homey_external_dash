@@ -29,6 +29,7 @@ import { STORAGE_KEY, params, state } from './state.js';
 import { checkForUpdate, watchUpdates } from './updates.js';
 import { loadWidgetModes, watchWidgetModes } from './widget-modes.js';
 import { loadWidgetLayout, watchWidgetLayout } from './widget-layout.js';
+import { loadFloorplans, watchFloorplans } from './floorplan.js';
 
 // The dashboard name is the switch: it lists the dashboards, the shown one highlighted. Not in kiosk mode.
 function populateDashboardMenu() {
@@ -232,6 +233,7 @@ function watchHomey() {
   // A widget on this dashboard that is to run another way (sandboxed, with storage or trusted) is loaded again.
   watchWidgetModes(redrawWidgets);
   watchWidgetLayout(redrawWidgets);
+  watchFloorplans(() => renderDashboard());
   watchDashboardIcons(populateDashboardMenu);
   watchColumnsFree(() => { if (document.documentElement.classList.contains('editing')) renderDashboard(); });
   watchCarDashboards(populateDashboardMenu);
@@ -556,7 +558,7 @@ async function boot() {
       checkForUpdate('reconnected');
       registerScreen();
       fetchHighlight();
-      Promise.all([loadWidgetModes(), loadWidgetLayout(), loadDashboardIcons(), loadColumnsFree()]).then(refreshAll).catch((error) => {
+      Promise.all([loadWidgetModes(), loadWidgetLayout(), loadFloorplans(), loadDashboardIcons(), loadColumnsFree()]).then(refreshAll).catch((error) => {
         if (isRevokedKey(error)) pairAgain();
         else console.error(error);
       });
@@ -581,6 +583,7 @@ async function boot() {
       loadKeyScopes(),
       loadWidgetModes(),
       loadWidgetLayout(),
+      loadFloorplans(),
       loadDashboardIcons(),
       loadColumnsFree(),
       loadCarDashboards(),

@@ -3,6 +3,7 @@
 // are doing (a page opened in a frame, a live stream), and are moved where they belong.
 
 import { applyBackground, applyWidgetBackground } from './background-editor.js';
+import { isFloorplan, renderFloorplan } from './floorplan.js';
 import { loadData } from './data.js';
 import { $, el, note } from './dom.js';
 import { addEditTools } from './edit-mode.js';
@@ -35,7 +36,10 @@ function dropWidget(id) {
   drawn.delete(id);
 }
 
+let floorplanCleanup = null;
 function teardown() {
+  floorplanCleanup?.();
+  floorplanCleanup = null;
   for (const id of [...drawn.keys()]) dropWidget(id);
   drawnDashboardId = null;
   columnNodes = [];
@@ -126,6 +130,19 @@ export async function renderDashboard() {
   $('dashboard-name').textContent = dashboard.name;
   document.title = `${dashboard.name} · Homey`;
 
+  // A floor plan instead of columns (floorplan.js): full screen, its devices on it
+  document.documentElement.classList.toggle('floorplan', isFloorplan(dashboard.id));
+  if (isFloorplan(dashboard.id)) {
+    const { data, errors } = await loadData(['devices', 'zones']);
+    if (renderId !== renderCount) return;
+    state.data = data;
+    state.dataErrors = errors;
+    drawnDashboardId = dashboard.id;
+    applyDashboardBackground();
+    floorplanCleanup = renderFloorplan(board, dashboard.id);
+    return;
+  }
+
   const columns = dashboard.columns ?? [];
   // The highlighted widget reads the same data, so keep loading what it needs.
   const widgets = [...columns.flatMap((column) => column.widgets), ...(state.highlighted ? [state.highlighted] : [])];
@@ -154,6 +171,11 @@ export async function renderDashboard() {
 // dashboard, its columns changed or a widget needs data that wasn't loaded.
 export function updateBoard() {
   const dashboard = state.dashboards[state.dashboardId];
+  // a floor plan does not follow the dashboard's columns: only its name
+  if (dashboard && dashboard.id === drawnDashboardId && isFloorplan(dashboard.id) && !held) {
+    $('dashboard-name').textContent = dashboard.name;
+    return;
+  }
   const columns = dashboard?.columns ?? [];
   const widgets = columns.flatMap((column) => column.widgets);
   const unloaded = widgets.flatMap((widget) => WIDGETS[widget.type]?.needs ?? [])

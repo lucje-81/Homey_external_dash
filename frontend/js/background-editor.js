@@ -48,7 +48,7 @@ export function applyBackground(host, layout, className) {
   layer.style.inset = layout.bgBlur > 0 ? `-${layout.bgBlur * 2}px` : '0';
 }
 
-async function upload(file) {
+export async function uploadPicture(file) {
   if (!TYPES.includes(file.type)) throw new Error(t('Only JPEG, PNG, WebP or GIF pictures'));
   if (file.size > 12 * 1024 * 1024) throw new Error(t('The picture is larger than 12 MB'));
   const response = await fetch('/local/background-image', {
@@ -134,7 +134,7 @@ export function backgroundEditor(group, layout, { fit = false } = {}) {
     drop.classList.add('is-busy');
     label.textContent = t('Uploading…');
     try {
-      layout.bg = await upload(file);
+      layout.bg = await uploadPicture(file);
     } catch (error) {
       toast(error.message);
     } finally {

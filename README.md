@@ -96,6 +96,13 @@ curl -H "Authorization: Bearer <sleutel>" <HOMEY_URL>/api/manager/system/
   kolom *Kolom toevoegen*. Dashboards aanmaken, hernoemen en verwijderen doe je via de naam linksboven. Alles wordt
   meteen op je Homey bewaard en is dus ook in de Homey-app te zien. Alle soorten widgets kunnen toegevoegd en ingesteld
   worden, ook zones, zonebediening, sensoren, camera's en webpagina's.
+- **Plattegrond:** *Nieuw dashboard* → soort *Plattegrond*: schermvullend een afbeelding van je woning met de toestellen
+  erop, in plaats van kolommen. In *Bewerken*: sleep een afbeelding van de verdieping erop (of *Afbeelding plattegrond*),
+  *Toestel toevoegen* en sleep het naar zijn plaats, × haalt het weg, *+ Verdieping* voor nog een verdieping (tik op de
+  naam van de gekozen verdieping om ze te hernoemen), *Namen tonen* aan of uit. Daarna: tik op een lamp of schakelaar
+  om ze aan of uit te zetten, houd ze ingedrukt (of tik op een ander toestel) voor de pop-up met alle instellingen.
+  Lampen die branden lichten geel op, thermostaten en temperatuursensoren tonen de temperatuur, een open deur of raam
+  wordt rood, beweging blauw. De plattegronden blijven in de datamap van de container; de Homey-app toont dit dashboard leeg.
 - **Achtergronden:** *Bewerken* → dashboardmenu → *Naam, symbool en achtergrond*: een afbeelding achter het hele dashboard;
   bij een widget onder *Widget bewerken* → *Achtergrond* een afbeelding achter die widget. Sleep een afbeelding (JPEG,
   PNG, WebP, GIF, tot 12 MB) op het vak, tik erop om er een te kiezen, of geef een webadres. Daarna: hoe zichtbaar
