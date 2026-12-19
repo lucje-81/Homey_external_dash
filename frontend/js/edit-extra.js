@@ -7,6 +7,8 @@ import { loadData } from './data.js';
 import { el, toast } from './dom.js';
 import { t } from './i18n.js';
 import { CHEVRON_RIGHT, CLOSE_ICON, DASHBOARD_ICON, PASTE_ICON, PLUS_CIRCLE_ICON, SEARCH_ICON, TRASH_ICON } from './icons.js';
+import { backgroundEditor } from './background-editor.js';
+import { canChooseLayout, saveWidgetLayout, widgetLayout } from './widget-layout.js';
 import { copiedWidget, offClipboardChange, onClipboardChange, pasteWidget } from './widget-clipboard.js';
 import { openWidgetSettings } from './sheets/widget-settings.js';
 import { state } from './state.js';
@@ -268,7 +270,7 @@ export function addColumnButton(dashboardId) {
 
 // The name of a dashboard and its symbol (for the row of symbols at the top, see dashboard-icons.js). Resolves to
 // { name, icon }, or null when the sheet is closed.
-function askName(titleText, initial, confirmLabel, initialIcon = '') {
+function askName(titleText, initial, confirmLabel, initialIcon = '', background = null) {
   return new Promise((resolve) => {
     const { dialog, content } = sheet(titleText);
     const group = section(content);
@@ -299,6 +301,8 @@ function askName(titleText, initial, confirmLabel, initialIcon = '') {
     own.addEventListener('input', () => { icon = own.value.trim(); grid.querySelectorAll('button').forEach((b) => b.classList.toggle('is-selected', b.dataset.icon === icon)); });
     iconGroup.append(grid, own);
     mark();
+    // a picture behind the whole dashboard (only in this web dashboard): changes `background` in place
+    if (background) backgroundEditor(section(content, t('Background')), background, { fit: true });
 
     const button = el('button', 'round-button primary edit-extra-confirm', confirmLabel);
     button.type = 'button';
@@ -341,11 +345,14 @@ async function createDashboard(show) {
 async function renameDashboard(id) {
   const dashboard = state.dashboards[id];
   if (dashboard == null) return;
-  const answer = await askName(t('Name and symbol'), dashboard.name, t('Save'), dashboardIcon(id));
+  const background = canChooseLayout() ? widgetLayout(`dash-${id}`) : null;
+  const before = JSON.stringify(background);
+  const answer = await askName(t('Name and symbol'), dashboard.name, t('Save'), dashboardIcon(id), background);
   if (!answer) return;
   const { name, icon } = answer;
   try {
     if (icon !== dashboardIcon(id)) await saveDashboardIcon(id, icon);
+    if (background && JSON.stringify(background) !== before) await saveWidgetLayout(`dash-${id}`, background);
     if (name === dashboard.name) {
       document.dispatchEvent(new CustomEvent('dashboard-saved', { detail: dashboard }));
       return;
