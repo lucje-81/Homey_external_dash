@@ -728,3 +728,10 @@ dialog.timeline-dialog::backdrop { background: rgb(0 0 0 / 0.5); }
 .en-node .en-shape { fill: var(--card); stroke: var(--en-home); stroke-width: 2.5; stroke-linejoin: round; }
 .en-node-v.is-big { font-size: 15px; }
 .en-node.is-home .en-node-v2 { font-size: 11.5px; }
+
+/* A picture behind a widget (background-editor.js): the body's ::before, under its content */
+.widget-body.has-bg { position: relative; isolation: isolate; border-radius: var(--radius, 16px); overflow: hidden; }
+.widget-body.has-bg::before { content: ''; position: absolute; z-index: -1; inset: calc(var(--bg-blur, 0px) * -2); pointer-events: none;
+  background: var(--bg-image) center / var(--bg-size, cover) var(--bg-repeat, no-repeat); opacity: var(--bg-opacity, .4); filter: blur(var(--bg-blur, 0px)); }
+/* the dashboard's picture, behind everything */
+.dash-bg { position: fixed; z-index: -1; pointer-events: none; background-position: center; }

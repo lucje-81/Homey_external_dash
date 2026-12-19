@@ -177,6 +177,25 @@ function readBody(req, limit = 64 * 1024) {
   });
 }
 
+// The same, as bytes (an uploaded picture)
+function readBinary(req, limit) {
+  return new Promise((resolve, reject) => {
+    let size = 0;
+    const chunks = [];
+    req.on('data', (chunk) => {
+      size += chunk.length;
+      if (size > limit) {
+        reject(new Error('Body too large'));
+        req.destroy();
+      } else {
+        chunks.push(chunk);
+      }
+    });
+    req.on('end', () => resolve(Buffer.concat(chunks)));
+    req.on('error', reject);
+  });
+}
+
 // ---------------------------------------------------------------------------------------------------------------
 // Login page
 
@@ -420,6 +439,20 @@ let widgetModes = readJson('widget-modes.json', {});
 // proportions (ratio) and whether it fills the frame or is shown whole (fit).
 const LAYOUT_RATIOS = ['default', 'auto', '16:9', '4:3', '1:1', '3:4', '9:16'];
 const LAYOUT_FITS = ['cover', 'contain'];
+// backgrounds: a picture uploaded here (its file name) or a web address; how visible, how blurred, how it fills
+const BACKGROUND_TYPES = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/gif': 'gif' };
+const BACKGROUND_FITS = ['cover', 'contain', 'tile'];
+const backgroundDir = path.join(config.dataDir, 'backgrounds');
+function validBackground(value) {
+  if (typeof value !== 'string') return false;
+  if (/^[a-f0-9]{20}\.(?:jpg|png|webp|gif)$/.test(value)) return true;
+  if (value.length > 600 || /["'()\\\s<>]/.test(value)) return false;
+  try {
+    return ['http:', 'https:'].includes(new URL(value).protocol);
+  } catch {
+    return false;
+  }
+}
 let widgetLayout = readJson('widget-layout.json', {});
 // A symbol per dashboard (an emoji, chosen when it is made or renamed), for the row of symbols at the top
 let dashboardIcons = readJson('dashboard-icons.json', {});
@@ -991,6 +1024,15 @@ async function handleLocal(req, res, pathname) {
     if (typeof body?.link === 'string' && /^[\w-]{1,64}$/.test(body.link)) layout.link = body.link;
     // a live camera's picture from go2rtc (camera-streams.js) instead of from Homey
     if (typeof body?.stream === 'string' && /^[\w-]{1,64}$/.test(body.stream)) layout.stream = body.stream;
+    // a background picture (widgets and, under dash-<id>, dashboards)
+    if (validBackground(body?.bg)) {
+      layout.bg = body.bg;
+      const opacity = Math.round(Number(body.bgOpacity));
+      if (Number.isFinite(opacity) && opacity >= 0 && opacity <= 100 && opacity !== 40) layout.bgOpacity = opacity;
+      const blur = Math.round(Number(body.bgBlur));
+      if (Number.isFinite(blur) && blur > 0 && blur <= 30) layout.bgBlur = blur;
+      if (BACKGROUND_FITS.includes(body.bgFit) && body.bgFit !== 'cover') layout.bgFit = body.bgFit;
+    }
     const next = { ...widgetLayout };
     if (Object.keys(layout).length === 0) delete next[layoutMatch[1]];
     else next[layoutMatch[1]] = layout;
@@ -1111,6 +1153,33 @@ async function handle(req, res) {
     if (pathname === '/spotify/login') return spotify.login(req, res);
     if (pathname === '/spotify/widget') return serveStatic(req, res, path.join(publicRoot, 'spotify.html'));
     return spotify.callback(req, res, new URL(req.url, 'http://local').searchParams);
+  }
+  // Backgrounds of dashboards and widgets (widget-layout: bg): an uploaded picture, kept in DATA_DIR/backgrounds
+  if (pathname === '/local/background-image' && req.method === 'POST') {
+    if (!isAuthenticated(req)) return send(res, 401, { error: 'Niet aangemeld' });
+    if (!req.headers.authorization || !isSameOrigin(req)) return send(res, 403, { error: 'Forbidden' });
+    const ext = BACKGROUND_TYPES[String(req.headers['content-type'] || '').split(';')[0].trim().toLowerCase()];
+    if (!ext) return send(res, 415, { error: 'Alleen JPEG, PNG, WebP of GIF' });
+    let data;
+    try {
+      data = await readBinary(req, 12 * 1024 * 1024);
+    } catch {
+      return send(res, 413, { error: 'De afbeelding is groter dan 12 MB' });
+    }
+    if (data.length < 32) return send(res, 400, { error: 'Geen afbeelding' });
+    const file = `${crypto.createHash('sha256').update(data).digest('hex').slice(0, 20)}.${ext}`;
+    fs.mkdirSync(backgroundDir, { recursive: true });
+    fs.writeFileSync(path.join(backgroundDir, file), data);
+    return send(res, 200, { file });
+  }
+  const backgroundMatch = pathname.match(/^\/backgrounds\/([a-f0-9]{20}\.(?:jpg|png|webp|gif))$/);
+  if (backgroundMatch) {
+    if (!isAuthenticated(req)) return send(res, 401, { error: 'Niet aangemeld' });
+    const file = path.join(backgroundDir, backgroundMatch[1]);
+    if (!fs.existsSync(file)) return send(res, 404, { error: 'Niet gevonden' });
+    const type = Object.keys(BACKGROUND_TYPES).find((key) => BACKGROUND_TYPES[key] === backgroundMatch[1].split('.').pop());
+    res.writeHead(200, { 'Content-Type': type, 'Cache-Control': 'private, max-age=31536000, immutable' });
+    return fs.createReadStream(file).pipe(res);
   }
   if (pathname === '/energy/widget') {
     if (!isAuthenticated(req)) return send(res, 302, '', { Location: '/login' });

@@ -7,7 +7,9 @@
 //   fit:   'cover' (fills the frame, cropping the edges) or 'contain' (the whole picture, with bars)
 //   link:  for any widget: the dashboard its title opens ('' for none)
 //   stream: for a live camera: a stream of the dashboard's own go2rtc ('' for Homey's; see camera-streams.js)
+//   bg, bgOpacity, bgBlur, bgFit: a background picture (background-editor.js); a dashboard's under 'dash-<its id>'
 
+import { BACKGROUND_DEFAULTS } from './background-editor.js';
 import { subscribe } from './realtime.js';
 import { state } from './state.js';
 
@@ -20,7 +22,7 @@ let onChange = () => {};
 export const canChooseLayout = () => state.config?.proxy === true;
 
 export function widgetLayout(widgetId) {
-  return { ratio: 'default', fit: 'cover', link: '', stream: '', ...(layouts[widgetId] ?? {}) };
+  return { ratio: 'default', fit: 'cover', link: '', stream: '', ...BACKGROUND_DEFAULTS, ...(layouts[widgetId] ?? {}) };
 }
 
 function apply(next) {

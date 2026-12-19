@@ -19,6 +19,7 @@ import { sensorStyle } from '../widgets/sensors.js';
 import { state } from '../state.js';
 import { WIDGET_MODES, canChooseWidgetMode, saveWidgetMode, widgetMode } from '../widget-modes.js';
 import { LAYOUT_FITS, LAYOUT_RATIOS, cameraStreams, canChooseLayout, saveWidgetLayout, widgetLayout } from '../widget-layout.js';
+import { backgroundEditor } from '../background-editor.js';
 import { zoneIcon, zoneOrder } from '../zones.js';
 import { dashboardIcon, sortDashboards } from '../dashboard-icons.js';
 import { iconText } from '../drawn-icons.js';
@@ -614,6 +615,11 @@ export async function openWidgetSettings(dashboardId, widget, name, options = {}
       });
       interval.append(el('span', 'ws-label', 'Every (seconds)'), seconds);
       options.append(interval);
+    }
+    // a picture behind the widget, for every widget (only in this web dashboard)
+    if (canChooseLayout()) {
+      backgroundEditor(section(root, 'Background'), draft.layout);
+      hint(root, 'Only in this web dashboard, for every screen. A widget that draws its own card shows the picture through that card.');
     }
   };
 

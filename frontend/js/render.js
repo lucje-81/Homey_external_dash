@@ -2,6 +2,7 @@
 // dashboard (updateBoard) only draws the widgets that changed; the others keep their section, and with it what they
 // are doing (a page opened in a frame, a live stream), and are moved where they belong.
 
+import { applyBackground, applyWidgetBackground } from './background-editor.js';
 import { loadData } from './data.js';
 import { $, el, note } from './dom.js';
 import { addEditTools } from './edit-mode.js';
@@ -135,6 +136,7 @@ export async function renderDashboard() {
   state.dataErrors = errors;
 
   drawnDashboardId = dashboard.id;
+  applyDashboardBackground();
   for (const [index, column] of columns.entries()) {
     const columnNode = el('div', 'column');
     board.append(columnNode);
@@ -183,7 +185,14 @@ export function updateBoard() {
 }
 
 // Draws these widgets again in their place, e.g. after the way an app widget runs changed (widget-modes.js).
+// the dashboard's own picture, behind everything (widget-layout.js under dash-<id>)
+export function applyDashboardBackground() {
+  const id = state.dashboardId;
+  applyBackground(document.body, canChooseLayout() && id ? widgetLayout(`dash-${id}`) : null, 'dash-bg');
+}
+
 export function redrawWidgets(ids) {
+  if (ids.includes(`dash-${state.dashboardId}`)) applyDashboardBackground();
   for (const id of ids) {
     const entry = drawn.get(id);
     if (entry == null) continue;
@@ -235,6 +244,8 @@ export function renderWidget(widget, parent, before = null) {
     return { section };
   }
 
+  // a picture behind it (widget-layout.js: bg), in this web dashboard
+  if (canChooseLayout()) applyWidgetBackground(body, widgetLayout(widget.id));
   try {
     const cleanup = definition.mount({ widget, section, body, setTitle });
     return { section, cleanup: typeof cleanup === 'function' ? cleanup : undefined };
