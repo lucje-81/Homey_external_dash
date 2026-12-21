@@ -801,6 +801,11 @@ html.floorplan .board { display: block; overflow: hidden; padding: 0 16px 16px; 
 .fp.has-rooms .fp-marker { transform: translate(-50%, -50%) scale(calc(1 / var(--fp-zoom, 1))); }
 html:not(.editing) .fp.has-rooms:not(.is-zoomed) .fp-markers { display: none; }
 .fp-marker.is-auto .fp-remove { display: none !important; }
+/* edit mode: a frame to select devices, then move them together */
+html.editing .fp-stage { touch-action: none; user-select: none; -webkit-user-select: none; }
+.fp-lasso { position: absolute; z-index: 5; pointer-events: none; border: 1.5px dashed #5aa9ff; border-radius: 4px; background: color-mix(in srgb, #5aa9ff 14%, transparent); }
+.fp-marker.is-selected .fp-dot { outline: 2.5px solid #5aa9ff; outline-offset: 3px; }
+.fp-marker.is-selected { z-index: 2; }
 .fp-marker.is-auto .fp-dot { outline: 1.5px dashed color-mix(in srgb, var(--c) 60%, transparent); outline-offset: 2px; }
 .fp.is-zoomed .fp-badges { display: none; }
 .fp-badge { position: absolute; transform: translate(-50%, -50%); display: inline-flex; align-items: center; gap: 6px; padding: 4px 9px; border: 0; border-radius: 12px;

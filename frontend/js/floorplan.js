@@ -364,6 +364,8 @@ export function renderFloorplan(board, dashboardId) {
     markerCleanups = [];
     roomCleanups = [];
     autoCleanups = [];
+    clearSelection();
+    autoMarkers = [];
     layer.replaceChildren();
     badges.replaceChildren();
     roomHolder.replaceChildren();
@@ -514,17 +516,19 @@ export function renderFloorplan(board, dashboardId) {
     clearTimeout(roomPress.timer);
     const { room, held, x, y } = roomPress;
     roomPress = null;
-    if (held || Math.hypot(event.clientX - x, event.clientY - y) > 8) return;
+    if (held || suppressTap || Math.hypot(event.clientX - x, event.clientY - y) > 8) return;
     if (!room || (zoomed && zoomed.name === room.name)) return zoomed ? zoomOut() : undefined;
     zoomTo(room);
   });
   roomHolder.addEventListener('pointercancel', () => { if (roomPress) clearTimeout(roomPress.timer); roomPress = null; });
   // a tap next to the plan while zoomed in
   stageWrap.addEventListener('click', (event) => {
-    if (zoomed && event.target === stageWrap) zoomOut();
+    if (zoomed && event.target === stageWrap && !suppressTap && !isEditing()) zoomOut();
   });
   const onKey = (event) => {
-    if (event.key === 'Escape' && zoomed && !document.querySelector('dialog[open]')) zoomOut();
+    if (event.key !== 'Escape' || document.querySelector('dialog[open]')) return;
+    if (selected.size) clearSelection();
+    else if (zoomed) zoomOut();
   };
   document.addEventListener('keydown', onKey);
   cleanups.push(() => document.removeEventListener('keydown', onKey));
@@ -568,6 +572,8 @@ export function renderFloorplan(board, dashboardId) {
     autoCleanups.forEach((fn) => fn?.());
     autoCleanups = [];
     layer.querySelectorAll('.fp-marker.is-auto').forEach((node) => node.remove());
+    for (const marker of autoMarkers) selected.delete(marker);
+    autoMarkers = [];
     if (!zoomed?.zoneId) return;
     const placed = new Set(plan.floors.flatMap((f) => f.markers.map((m) => m.deviceId)));
     const devices = zoneDevices(zoomed.zoneId, { recursive: true }).filter((device) => !placed.has(device.id))
@@ -588,14 +594,87 @@ export function renderFloorplan(board, dashboardId) {
         y: v0 + (v1 - v0) * (0.18 + 0.64 * (rows === 1 ? 0.5 : row / (rows - 1))),
         auto: true,
       };
+      autoMarkers.push(marker);
       drawMarker(marker, autoCleanups);
     });
   };
+
+  // ----- in edit mode: drag a frame over the plan to select devices, then drag one of them to move them all -----
+  const selected = new Set();
+  const nodeOf = new WeakMap();
+  const clearSelection = () => {
+    for (const marker of selected) nodeOf.get(marker)?.classList.remove('is-selected');
+    selected.clear();
+  };
+  const select = (marker) => {
+    selected.add(marker);
+    nodeOf.get(marker)?.classList.add('is-selected');
+  };
+  let lasso = null;
+  stage.addEventListener('pointerdown', (event) => {
+    if (!isEditing() || event.button !== 0 || event.target.closest('.fp-marker, .fp-badge')) return;
+    const wrapBox = stageWrap.getBoundingClientRect();
+    const scale = wrapBox.width / (stageWrap.offsetWidth || 1);
+    lasso = { x: event.clientX, y: event.clientY, wrapBox, scale, node: null, add: event.shiftKey || event.ctrlKey || event.metaKey };
+    window.addEventListener('pointermove', lassoMove);
+    window.addEventListener('pointerup', lassoEnd);
+    window.addEventListener('pointercancel', lassoEnd);
+  });
+  const lassoRect = (event) => ({
+    left: Math.min(lasso.x, event.clientX), right: Math.max(lasso.x, event.clientX),
+    top: Math.min(lasso.y, event.clientY), bottom: Math.max(lasso.y, event.clientY),
+  });
+  const lassoMove = (event) => {
+    if (!lasso) return;
+    if (!lasso.node) {
+      if (Math.hypot(event.clientX - lasso.x, event.clientY - lasso.y) < 8) return;
+      lasso.node = el('div', 'fp-lasso');
+      stageWrap.append(lasso.node);
+      if (!lasso.add) clearSelection();
+    }
+    event.preventDefault();
+    const r = lassoRect(event);
+    Object.assign(lasso.node.style, {
+      left: `${(r.left - lasso.wrapBox.left) / lasso.scale + stageWrap.scrollLeft}px`,
+      top: `${(r.top - lasso.wrapBox.top) / lasso.scale + stageWrap.scrollTop}px`,
+      width: `${(r.right - r.left) / lasso.scale}px`,
+      height: `${(r.bottom - r.top) / lasso.scale}px`,
+    });
+  };
+  const lassoEnd = (event) => {
+    window.removeEventListener('pointermove', lassoMove);
+    window.removeEventListener('pointerup', lassoEnd);
+    window.removeEventListener('pointercancel', lassoEnd);
+    if (!lasso) return;
+    const { node } = lasso;
+    if (node) {
+      const r = lassoRect(event);
+      for (const marker of [...(floor()?.markers ?? []), ...autoMarkers]) {
+        const b = nodeOf.get(marker)?.querySelector('.fp-dot')?.getBoundingClientRect();
+        if (!b) continue;
+        const x = b.left + b.width / 2;
+        const y = b.top + b.height / 2;
+        if (x >= r.left && x <= r.right && y >= r.top && y <= r.bottom) select(marker);
+      }
+      node.remove();
+      // the frame was no tap: no zoom on the room under it
+      suppressTap = true;
+      setTimeout(() => { suppressTap = false; }, 0);
+    } else if (!lasso.add) {
+      clearSelection();
+    }
+    lasso = null;
+  };
+  let suppressTap = false;
+  let autoMarkers = [];
+  cleanups.push(() => lassoEnd({ clientX: 0, clientY: 0 }));
 
   const drawMarker = (marker, cleanupList = markerCleanups) => {
     const device = state.data.devices?.[marker.deviceId];
     const node = el('div', `fp-marker${marker.auto ? ' is-auto' : ''}`);
     node.dataset.device = marker.deviceId;
+    nodeOf.set(marker, node);
+    if (selected.has(marker)) node.classList.add('is-selected');
     node.style.left = `${marker.x * 100}%`;
     node.style.top = `${marker.y * 100}%`;
     const dot = el('button', 'fp-dot');
@@ -628,6 +707,7 @@ export function renderFloorplan(board, dashboardId) {
     remove.addEventListener('click', (event) => {
       event.stopPropagation();
       floor().markers = floor().markers.filter((m) => m.id !== marker.id);
+      selected.delete(marker);
       node.remove();
       save(true);
     });
@@ -640,6 +720,12 @@ export function renderFloorplan(board, dashboardId) {
       dot.setPointerCapture(event.pointerId);
       const box = stage.getBoundingClientRect();
       press = { x: event.clientX, y: event.clientY, moved: false, box, held: false };
+      if (isEditing()) {
+        // drag one of the selected devices: all of them go along; another device: only that one
+        if (!selected.has(marker)) clearSelection();
+        const group = selected.size > 1 ? [...selected] : [marker];
+        press.group = group.map((m) => ({ m, x: m.x, y: m.y }));
+      }
       if (!isEditing() && device) press.timer = setTimeout(() => { press.held = true; openDeviceSheet(device); }, 550);
     });
     dot.addEventListener('pointermove', (event) => {
@@ -647,27 +733,42 @@ export function renderFloorplan(board, dashboardId) {
       const far = Math.hypot(event.clientX - press.x, event.clientY - press.y) > 6;
       if (far) { press.moved = true; clearTimeout(press.timer); }
       if (!isEditing() || !press.moved) return;
-      marker.x = Math.min(1, Math.max(0, (event.clientX - press.box.left) / press.box.width));
-      marker.y = Math.min(1, Math.max(0, (event.clientY - press.box.top) / press.box.height));
-      node.style.left = `${marker.x * 100}%`;
-      node.style.top = `${marker.y * 100}%`;
-      node.classList.add('is-dragging');
+      // the move, kept so that the whole group stays on the plan
+      let dx = (event.clientX - press.x) / press.box.width;
+      let dy = (event.clientY - press.y) / press.box.height;
+      for (const g of press.group) {
+        dx = Math.min(1 - g.x, Math.max(-g.x, dx));
+        dy = Math.min(1 - g.y, Math.max(-g.y, dy));
+      }
+      for (const g of press.group) {
+        g.m.x = g.x + dx;
+        g.m.y = g.y + dy;
+        const n = nodeOf.get(g.m);
+        if (!n) continue;
+        n.style.left = `${g.m.x * 100}%`;
+        n.style.top = `${g.m.y * 100}%`;
+        n.classList.add('is-dragging');
+      }
     });
     const end = () => {
       if (!press) return;
       clearTimeout(press.timer);
-      const { moved, held } = press;
+      const { moved, held, group = [{ m: marker }] } = press;
       press = null;
-      node.classList.remove('is-dragging');
+      for (const g of group) nodeOf.get(g.m)?.classList.remove('is-dragging');
       if (isEditing()) {
-        if (moved && marker.auto) {
-          // a device laid out in the room: dragged, so it is kept there
-          delete marker.auto;
-          marker.id = newId();
-          floor().markers.push(marker);
-          node.classList.remove('is-auto');
+        if (moved) {
+          for (const { m } of group) {
+            if (!m.auto) continue;
+            // a device laid out in the room: dragged, so it is kept there
+            delete m.auto;
+            m.id = newId();
+            floor().markers.push(m);
+            autoMarkers = autoMarkers.filter((a) => a !== m);
+            nodeOf.get(m)?.classList.remove('is-auto');
+          }
+          save();
         }
-        if (moved) save();
         return;
       }
       if (moved || held || !device) return;
@@ -676,7 +777,12 @@ export function renderFloorplan(board, dashboardId) {
       else openDeviceSheet(device);
     };
     dot.addEventListener('pointerup', end);
-    dot.addEventListener('pointercancel', () => { if (press) clearTimeout(press.timer); press = null; node.classList.remove('is-dragging'); });
+    dot.addEventListener('pointercancel', () => {
+      if (press) clearTimeout(press.timer);
+      for (const g of press?.group ?? []) nodeOf.get(g.m)?.classList.remove('is-dragging');
+      press = null;
+      node.classList.remove('is-dragging');
+    });
     dot.addEventListener('contextmenu', (event) => event.preventDefault());
   };
 
