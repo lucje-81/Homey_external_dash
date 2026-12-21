@@ -785,6 +785,34 @@ html.floorplan .board { display: block; overflow: hidden; padding: 0 16px 16px; 
   background: #e0494a; color: #fff; font-size: 14px; line-height: 20px; justify-content: center; cursor: pointer; }
 .editing .fp-dot { cursor: grab; }
 .fp-list { max-height: 60vh; overflow-y: auto; }
+/* a room plan (SVG with rooms): inline, one badge per room, zoom on a room */
+.fp-picture[hidden] { display: none; }
+.fp-rooms { position: absolute; inset: 0; }
+.fp-plan { display: block; width: 100%; height: 100%; border-radius: 14px; }
+.fp-plan .room { cursor: pointer; transition: fill-opacity .25s; }
+.fp-plan #plan, .fp-plan #labels { pointer-events: none; }
+.fp-plan .room.is-lit { fill-opacity: .42; }
+.fp.is-zoomed .fp-plan .room:not(.is-focus) { fill-opacity: .08; }
+.fp.has-rooms .fp-stage-wrap { overflow: hidden; }
+.fp.has-rooms .fp-stage { transform-origin: 0 0; max-width: none; max-height: none; }
+.fp-stage.is-animated { transition: transform .45s cubic-bezier(.2, .7, .2, 1); }
+.fp-markers, .fp-badges { position: absolute; inset: 0; pointer-events: none; }
+.fp-marker, .fp-badge { pointer-events: auto; }
+.fp.has-rooms .fp-marker { transform: translate(-50%, -50%) scale(calc(1 / var(--fp-zoom, 1))); }
+html:not(.editing) .fp.has-rooms:not(.is-zoomed) .fp-markers { display: none; }
+.fp-marker.is-auto .fp-remove { display: none !important; }
+.fp-marker.is-auto .fp-dot { outline: 1.5px dashed color-mix(in srgb, var(--c) 60%, transparent); outline-offset: 2px; }
+.fp.is-zoomed .fp-badges { display: none; }
+.fp-badge { position: absolute; transform: translate(-50%, -50%); display: inline-flex; align-items: center; gap: 6px; padding: 4px 9px; border: 0; border-radius: 12px;
+  background: color-mix(in srgb, #1c1d22 82%, transparent); color: #fff; font: inherit; font-size: 12px; font-weight: 700; line-height: 1.2; white-space: nowrap; cursor: pointer;
+  font-variant-numeric: tabular-nums; box-shadow: 0 1px 6px rgb(0 0 0 / .35); }
+.fp-badge.is-below { transform: translate(-50%, 6px); }
+.fp-badge-lights::before { content: ''; display: inline-block; width: 8px; height: 8px; margin-right: 4px; border-radius: 50%; background: #7d8796; vertical-align: 1px; }
+.fp-badge-lights.is-on::before { background: #f5c542; box-shadow: 0 0 8px #f5c542; }
+.fp-badge-temp { color: #ffd7a0; }
+.fp-badge[data-motion="true"] { box-shadow: 0 0 0 2px #2f8fdd; }
+.fp-badge[data-alarm="true"] { box-shadow: 0 0 0 2px #e0494a; animation: fp-pulse .8s ease-in-out infinite; --c: #e0494a; }
+.fp-back { color: var(--text-primary); }
 /* the kind of a new dashboard (edit-extra.js) */
 .kind-picker { display: grid; gap: 8px; }
 .kind-choice { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 12px 14px; border: 1.5px solid transparent; border-radius: 14px;

@@ -1,5 +1,7 @@
 // Floor plans: a Homey dashboard shown full screen as plans (one per floor) instead of columns, with devices where
-// they really are. Tap a light or switch to turn it on or off, hold it (or tap any other device) for its sheet. In edit
+// they really are. A room plan (an SVG with a <path class="room" data-name="…"> per room) is shown inline: each room
+// gets one badge (lights on, temperature, alarms) from the Homey zone of the same name; tap a room to zoom in on it
+// and see all its devices (the ones not placed yet are laid out in a grid), tap outside it or Overview to zoom out. Tap a light or switch to turn it on or off, hold it (or tap any other device) for its sheet. In edit
 // mode: drop a plan on it, add devices, drag them into place, remove them, add or rename floors, show names or not.
 // Only with the Docker proxy, which keeps the plans for every screen (server.js, /local/floorplans); the Homey app
 // shows the dashboard as it is (empty).
@@ -10,7 +12,9 @@ import { deviceIcon, formatCapability, isClass, quickActionCapability, setCapabi
 import { t } from './i18n.js';
 import { subscribe } from './realtime.js';
 import { openDeviceSheet } from './sheets/device-sheet.js';
+import { openZoneSheet } from './sheets/zone-sheets.js';
 import { state } from './state.js';
+import { zoneClimate, zoneDevices } from './zones.js';
 
 let plans = {};
 let onChange = () => {};
@@ -82,6 +86,10 @@ export function renderFloorplan(board, dashboardId) {
   let floorId = sessionStorage.getItem(`floorplan:${dashboardId}`);
   if (!plan.floors.some((floor) => floor.id === floorId)) floorId = plan.floors[0]?.id;
   const floor = () => plan.floors.find((f) => f.id === floorId);
+  // a room plan: the room zoomed in on ({ name, zoneId, box: { u0, v0, u1, v1 } from 0 to 1 }), or null for the overview
+  let zoomed = null;
+  let planSvg = null;
+  let rooms = [];
 
   let saveTimer = null;
   const save = (now = false) => {
@@ -98,8 +106,10 @@ export function renderFloorplan(board, dashboardId) {
   const picture = el('img', 'fp-picture');
   picture.alt = '';
   picture.draggable = false;
+  const roomHolder = el('div', 'fp-rooms');
   const layer = el('div', 'fp-markers');
-  stage.append(picture, layer);
+  const badges = el('div', 'fp-badges');
+  stage.append(picture, roomHolder, badges, layer);
   stageWrap.append(stage);
   root.append(bar, stageWrap);
   board.append(root);
@@ -113,6 +123,8 @@ export function renderFloorplan(board, dashboardId) {
       tab.type = 'button';
       tab.addEventListener('click', () => {
         if (f.id === floorId && isEditing()) return renameFloor(f);
+        if (f.id === floorId && zoomed) return zoomOut();
+        zoomed = null;
         floorId = f.id;
         sessionStorage.setItem(`floorplan:${dashboardId}`, floorId);
         drawBar();
@@ -133,6 +145,12 @@ export function renderFloorplan(board, dashboardId) {
       drawFloor();
     });
     tabs.append(addFloor);
+    if (zoomed) {
+      const back = el('button', 'fp-tab fp-back is-on', `‹ ${t('Overview')} · ${zoomed.name}`);
+      back.type = 'button';
+      back.addEventListener('click', () => zoomOut());
+      tabs.prepend(back);
+    }
     // hidden when there is only one floor and nothing to edit
     tabs.classList.toggle('is-single', plan.floors.length < 2);
 
@@ -184,12 +202,13 @@ export function renderFloorplan(board, dashboardId) {
   // ----- the plan's picture: chosen or dropped (edit mode) -----
   const chooser = el('input');
   chooser.type = 'file';
-  chooser.accept = 'image/jpeg,image/png,image/webp,image/gif,.dxf';
+  chooser.accept = 'image/jpeg,image/png,image/webp,image/gif,image/svg+xml,.svg,.dxf';
   chooser.hidden = true;
   root.append(chooser);
   const takePicture = async (file) => {
     if (!file) return;
     if (/\.dxf$/i.test(file.name)) return takeDrawing(file);
+    if (/\.svg$/i.test(file.name) || file.type === 'image/svg+xml') return takeRoomPlan(file);
     root.classList.add('is-busy');
     try {
       floor().image = await uploadPicture(file);
@@ -212,7 +231,7 @@ export function renderFloorplan(board, dashboardId) {
     stageWrap.classList.remove('is-over');
     if (!isEditing()) return;
     event.preventDefault();
-    takePicture([...(event.dataTransfer?.files ?? [])].find((file) => file.type.startsWith('image/') || /\.dxf$/i.test(file.name)));
+    takePicture([...(event.dataTransfer?.files ?? [])].find((file) => file.type.startsWith('image/') || /\.(?:dxf|svg)$/i.test(file.name)));
   });
 
   // ----- a DXF drawing: kept by the server, its layers chosen here, drawn as a sharp SVG -----
@@ -233,6 +252,27 @@ export function renderFloorplan(board, dashboardId) {
     try {
       const { source, layers } = await api('POST', '/local/floorplan-dxf', file, 'application/octet-stream');
       chooseLayers(source, layers, null);
+    } catch (error) {
+      toast(error.message);
+    } finally {
+      root.classList.remove('is-busy');
+    }
+  };
+  // a room plan (SVG with rooms): kept by the server after a check; the rooms are matched to zones by name
+  const takeRoomPlan = async (file) => {
+    root.classList.add('is-busy');
+    try {
+      const { image, rooms } = await api('POST', '/local/floorplan-svg', file, 'image/svg+xml');
+      const f = floor();
+      f.image = image;
+      f.rooms = true;
+      delete f.dxf;
+      zoomed = null;
+      save(true);
+      drawBar();
+      drawFloor();
+      const missing = rooms.filter((name) => !zoneByName(name));
+      toast(missing.length ? t('Rooms without a zone of the same name: {names}', { names: missing.join(', ') }) : t('{count} rooms linked to their zones', { count: rooms.length }));
     } catch (error) {
       toast(error.message);
     } finally {
@@ -315,25 +355,247 @@ export function renderFloorplan(board, dashboardId) {
 
   // ----- the floor: picture and devices -----
   let markerCleanups = [];
+  let roomCleanups = [];
+  let autoCleanups = [];
   const drawFloor = () => {
     markerCleanups.forEach((fn) => fn?.());
+    roomCleanups.forEach((fn) => fn?.());
+    autoCleanups.forEach((fn) => fn?.());
     markerCleanups = [];
+    roomCleanups = [];
+    autoCleanups = [];
     layer.replaceChildren();
+    badges.replaceChildren();
+    roomHolder.replaceChildren();
+    planSvg = null;
+    rooms = [];
     const f = floor();
+    const isRooms = f?.rooms === true && Boolean(f.image);
+    root.classList.toggle('has-rooms', isRooms);
     stage.classList.toggle('is-empty', !f?.image);
-    if (f?.image) picture.src = backgroundUrl(f.image); else picture.removeAttribute('src');
+    picture.hidden = isRooms;
+    if (f?.image && !isRooms) picture.src = backgroundUrl(f.image); else picture.removeAttribute('src');
+    if (!isRooms) {
+      zoomed = null;
+      stage.style.width = '';
+      stage.style.height = '';
+      applyZoom();
+    }
     const empty = root.querySelector('.fp-empty');
     empty?.remove();
     if (!f?.image) {
-      const hint = el('div', 'fp-empty', isEditing() ? t('Drop a picture or a DXF drawing of this floor here, or use Plan picture') : t('No plan yet: tap Edit, then drop a picture of this floor here'));
+      const hint = el('div', 'fp-empty', isEditing() ? t('Drop a picture, a room plan (SVG) or a DXF drawing of this floor here, or use Plan picture') : t('No plan yet: tap Edit, then drop a picture of this floor here'));
       stageWrap.append(hint);
     }
     for (const marker of f?.markers ?? []) drawMarker(marker);
+    if (isRooms) showRoomPlan(f).catch((error) => toast(error.message));
   };
 
-  const drawMarker = (marker) => {
+  // ----- a room plan: the SVG inline, one badge per room, zoom on a room -----
+  const normal = (name) => String(name ?? '').trim().toLowerCase();
+  const zoneByName = (name) => Object.values(state.data.zones ?? {}).find((zone) => normal(zone.name) === normal(name));
+  let loadToken = 0;
+  const showRoomPlan = async (f) => {
+    const token = ++loadToken;
+    const response = await fetch(backgroundUrl(f.image), { credentials: 'same-origin' });
+    if (!response.ok) throw new Error(`${response.status}`);
+    const text = await response.text();
+    if (token !== loadToken || floor() !== f) return;
+    const parsed = new DOMParser().parseFromString(text, 'image/svg+xml').documentElement;
+    if (parsed.nodeName !== 'svg') throw new Error(t('The room plan could not be read'));
+    // only shapes: nothing that runs or loads (the server checked this too)
+    parsed.querySelectorAll('script, foreignObject, iframe, a, image, use').forEach((node) => node.remove());
+    parsed.querySelectorAll('*').forEach((node) => [...node.attributes].forEach((attribute) => {
+      if (/^on/i.test(attribute.name) || /href$/i.test(attribute.name)) node.removeAttribute(attribute.name);
+    }));
+    // its own styles only for the plan (inline, a <style> would apply to the whole page)
+    parsed.querySelectorAll('style').forEach((style) => {
+      style.textContent = style.textContent.replace(/(^|})\s*([^{}@]+)\{/g, (m, end, selectors) =>
+        `${end}${selectors.split(',').map((sel) => `.fp-plan ${sel.trim()}`).join(',')}{`);
+    });
+    const svg = document.importNode(parsed, true);
+    svg.classList.add('fp-plan');
+    svg.removeAttribute('width');
+    svg.removeAttribute('height');
+    roomHolder.replaceChildren(svg);
+    planSvg = svg;
+    const vb = svg.viewBox.baseVal;
+    const labels = [...svg.querySelectorAll('#labels text')];
+    rooms = [...svg.querySelectorAll('.room[data-name]')].map((path) => {
+      const name = path.dataset.name;
+      const [x0, y0, x1, y1] = String(path.dataset.bbox ?? '').split(',').map(Number);
+      let box;
+      if ([x0, y0, x1, y1].every(Number.isFinite)) {
+        // data-bbox in drawing units with y up (the rooms are drawn mirrored: scale(1,-1))
+        box = { u0: (x0 - vb.x) / vb.width, u1: (x1 - vb.x) / vb.width, v0: (-y1 - vb.y) / vb.height, v1: (-y0 - vb.y) / vb.height };
+      } else {
+        const b = path.getBBox();
+        box = { u0: (b.x - vb.x) / vb.width, u1: (b.x + b.width - vb.x) / vb.width, v0: (b.y - vb.y) / vb.height, v1: (b.y + b.height - vb.y) / vb.height };
+      }
+      const label = labels.find((text) => normal(text.textContent) === normal(name));
+      const turned = label?.getAttribute('transform')?.includes('rotate');
+      const at = label && !turned
+        ? { u: (Number(label.getAttribute('x')) - vb.x) / vb.width, v: (Number(label.getAttribute('y')) - vb.y) / vb.height, below: true }
+        : { u: (box.u0 + box.u1) / 2, v: (box.v0 + box.v1) / 2 + (turned ? 0.12 * (box.v1 - box.v0) : 0), below: false };
+      return { name, path, box, at, zone: zoneByName(name) };
+    });
+    for (const room of rooms) drawBadge(room);
+    fit();
+    if (zoomed) {
+      const again = rooms.find((room) => room.name === zoomed.name);
+      if (again) zoomTo(again, false); else zoomOut();
+    }
+  };
+
+  // the stage gets the plan's shape, as large as fits
+  const fit = () => {
+    if (!planSvg) return;
+    const vb = planSvg.viewBox.baseVal;
+    if (!(vb.width > 0 && vb.height > 0)) return;
+    const ratio = vb.width / vb.height;
+    const width = Math.min(stageWrap.clientWidth, stageWrap.clientHeight * ratio);
+    stage.style.width = `${Math.floor(width)}px`;
+    stage.style.height = `${Math.floor(width / ratio)}px`;
+    applyZoom(false);
+  };
+  const resizer = new ResizeObserver(() => fit());
+  resizer.observe(stageWrap);
+  cleanups.push(() => resizer.disconnect());
+
+  // one badge per room: lights on of all lights, the temperature, red for an alarm or an open door or window
+  const drawBadge = (room) => {
+    if (!room.zone) return;
+    const devices = zoneDevices(room.zone.id, { recursive: true });
+    if (devices.length === 0) return;
+    const badge = el('button', `fp-badge${room.at.below ? ' is-below' : ''}`);
+    badge.type = 'button';
+    badge.style.left = `${room.at.u * 100}%`;
+    badge.style.top = `${room.at.v * 100}%`;
+    const update = () => {
+      const lights = devices.filter((device) => isClass(device, 'light') && device.capabilitiesObj?.onoff && device.available !== false);
+      const on = lights.filter((device) => device.capabilitiesObj.onoff.value === true).length;
+      const { temperature } = zoneClimate(devices);
+      const alarm = devices.some((device) => {
+        const caps = device.capabilitiesObj ?? {};
+        return caps.alarm_smoke?.value || caps.alarm_fire?.value || caps.alarm_water?.value || caps.alarm_co?.value || caps.alarm_contact?.value;
+      });
+      const motion = devices.some((device) => device.capabilitiesObj?.alarm_motion?.value);
+      badge.replaceChildren();
+      if (lights.length) badge.append(el('span', `fp-badge-lights${on ? ' is-on' : ''}`, `${on}/${lights.length}`));
+      if (temperature != null) badge.append(el('span', 'fp-badge-temp', `${temperature.toFixed(1).replace('.', ',')}°`));
+      if (!lights.length && temperature == null) badge.append(el('span', 'fp-badge-count', String(devices.length)));
+      badge.dataset.alarm = alarm ? 'true' : 'false';
+      badge.dataset.motion = motion ? 'true' : 'false';
+      room.path.classList.toggle('is-lit', on > 0);
+      badge.setAttribute('aria-label', `${room.name}: ${lights.length ? t('{on} of {count} lights on', { on, count: lights.length }) : ''}${temperature != null ? `, ${temperature.toFixed(1)}°` : ''}`);
+    };
+    update();
+    for (const device of devices) roomCleanups.push(watchDevice(device, update));
+    badge.addEventListener('click', (event) => {
+      event.stopPropagation();
+      zoomTo(room);
+    });
+    badges.append(badge);
+  };
+
+  // tap a room: zoom in; tap outside it (or Overview, Escape): zoom out; hold a room: the sheet of its lights
+  let roomPress = null;
+  roomHolder.addEventListener('pointerdown', (event) => {
+    const path = event.target.closest?.('.room');
+    const room = path && rooms.find((r) => r.path === path);
+    roomPress = { x: event.clientX, y: event.clientY, room, held: false };
+    if (room?.zone && !isEditing()) roomPress.timer = setTimeout(() => { roomPress.held = true; openZoneSheet('lights', room.zone.id); }, 600);
+  });
+  roomHolder.addEventListener('pointermove', (event) => {
+    if (roomPress && Math.hypot(event.clientX - roomPress.x, event.clientY - roomPress.y) > 8) clearTimeout(roomPress.timer);
+  });
+  roomHolder.addEventListener('pointerup', (event) => {
+    if (!roomPress) return;
+    clearTimeout(roomPress.timer);
+    const { room, held, x, y } = roomPress;
+    roomPress = null;
+    if (held || Math.hypot(event.clientX - x, event.clientY - y) > 8) return;
+    if (!room || (zoomed && zoomed.name === room.name)) return zoomed ? zoomOut() : undefined;
+    zoomTo(room);
+  });
+  roomHolder.addEventListener('pointercancel', () => { if (roomPress) clearTimeout(roomPress.timer); roomPress = null; });
+  // a tap next to the plan while zoomed in
+  stageWrap.addEventListener('click', (event) => {
+    if (zoomed && event.target === stageWrap) zoomOut();
+  });
+  const onKey = (event) => {
+    if (event.key === 'Escape' && zoomed && !document.querySelector('dialog[open]')) zoomOut();
+  };
+  document.addEventListener('keydown', onKey);
+  cleanups.push(() => document.removeEventListener('keydown', onKey));
+
+  const zoomTo = (room, animate = true) => {
+    zoomed = { name: room.name, zoneId: room.zone?.id ?? null, box: room.box };
+    rooms.forEach((r) => r.path.classList.toggle('is-focus', r === room));
+    root.classList.add('is-zoomed');
+    applyZoom(animate);
+    drawAutoMarkers();
+    drawBar();
+  };
+  const zoomOut = () => {
+    zoomed = null;
+    rooms.forEach((r) => r.path.classList.remove('is-focus'));
+    root.classList.remove('is-zoomed');
+    applyZoom(true);
+    drawAutoMarkers();
+    drawBar();
+  };
+  const applyZoom = (animate = true) => {
+    stage.classList.toggle('is-animated', animate);
+    if (!zoomed) {
+      stage.style.transform = '';
+      stage.style.setProperty('--fp-zoom', '1');
+      return;
+    }
+    const W = stage.offsetWidth;
+    const H = stage.offsetHeight;
+    const { u0, v0, u1, v1 } = zoomed.box;
+    const scale = Math.max(1, Math.min(stageWrap.clientWidth * 0.92 / ((u1 - u0) * W), stageWrap.clientHeight * 0.92 / ((v1 - v0) * H), 8));
+    const x = stageWrap.clientWidth / 2 - stage.offsetLeft - scale * ((u0 + u1) / 2) * W;
+    const y = stageWrap.clientHeight / 2 - stage.offsetTop - scale * ((v0 + v1) / 2) * H;
+    stage.style.transform = `translate(${x}px, ${y}px) scale(${scale})`;
+    stage.style.setProperty('--fp-zoom', String(scale));
+  };
+
+  // zoomed in on a room: its devices that are not placed on this floor yet, laid out in a grid in the room (not
+  // kept; in edit mode, drag one to keep it there)
+  const drawAutoMarkers = () => {
+    autoCleanups.forEach((fn) => fn?.());
+    autoCleanups = [];
+    layer.querySelectorAll('.fp-marker.is-auto').forEach((node) => node.remove());
+    if (!zoomed?.zoneId) return;
+    const placed = new Set(plan.floors.flatMap((f) => f.markers.map((m) => m.deviceId)));
+    const devices = zoneDevices(zoomed.zoneId, { recursive: true }).filter((device) => !placed.has(device.id))
+      .sort((a, b) => a.name.localeCompare(b.name));
+    if (devices.length === 0) return;
+    const { u0, v0, u1, v1 } = zoomed.box;
+    const W = stage.offsetWidth * (u1 - u0);
+    const H = stage.offsetHeight * (v1 - v0);
+    const cols = Math.max(1, Math.min(devices.length, Math.round(Math.sqrt(devices.length * W / Math.max(H, 1)))));
+    const rows = Math.ceil(devices.length / cols);
+    devices.forEach((device, i) => {
+      const col = i % cols;
+      const row = Math.floor(i / cols);
+      const marker = {
+        id: `auto-${device.id}`.slice(0, 64),
+        deviceId: device.id,
+        x: u0 + (u1 - u0) * (0.12 + 0.76 * (cols === 1 ? 0.5 : col / (cols - 1))),
+        y: v0 + (v1 - v0) * (0.18 + 0.64 * (rows === 1 ? 0.5 : row / (rows - 1))),
+        auto: true,
+      };
+      drawMarker(marker, autoCleanups);
+    });
+  };
+
+  const drawMarker = (marker, cleanupList = markerCleanups) => {
     const device = state.data.devices?.[marker.deviceId];
-    const node = el('div', 'fp-marker');
+    const node = el('div', `fp-marker${marker.auto ? ' is-auto' : ''}`);
+    node.dataset.device = marker.deviceId;
     node.style.left = `${marker.x * 100}%`;
     node.style.top = `${marker.y * 100}%`;
     const dot = el('button', 'fp-dot');
@@ -361,7 +623,7 @@ export function renderFloorplan(board, dashboardId) {
       dot.setAttribute('aria-label', `${device.name}${s.label ? `, ${s.label}` : ''}`);
     };
     update();
-    if (device) markerCleanups.push(watchDevice(device, update));
+    if (device) cleanupList.push(watchDevice(device, update));
 
     remove.addEventListener('click', (event) => {
       event.stopPropagation();
@@ -398,6 +660,13 @@ export function renderFloorplan(board, dashboardId) {
       press = null;
       node.classList.remove('is-dragging');
       if (isEditing()) {
+        if (moved && marker.auto) {
+          // a device laid out in the room: dragged, so it is kept there
+          delete marker.auto;
+          marker.id = newId();
+          floor().markers.push(marker);
+          node.classList.remove('is-auto');
+        }
         if (moved) save();
         return;
       }
@@ -443,9 +712,11 @@ export function renderFloorplan(board, dashboardId) {
           circle.append(deviceIcon(d, 'ws-item-glyph'));
           row.append(circle, el('span', 'ws-label', d.name), el('span', 'ws-value', `${zones[d.zone]?.name ?? ''}${placed.has(d.id) ? ' ✓' : ''}`));
           row.addEventListener('click', () => {
-            const marker = { id: newId(), deviceId: d.id, x: 0.5, y: 0.5 };
+            const at = zoomed?.box;
+            const marker = { id: newId(), deviceId: d.id, x: at ? (at.u0 + at.u1) / 2 : 0.5, y: at ? (at.v0 + at.v1) / 2 : 0.5 };
             floor().markers.push(marker);
             drawMarker(marker);
+            layer.querySelector(`.fp-marker.is-auto[data-device="${CSS.escape(d.id)}"]`)?.remove();
             save(true);
             dialog.close();
             toast(t('Drag it to its place'));
@@ -469,7 +740,10 @@ export function renderFloorplan(board, dashboardId) {
   drawFloor();
   return () => {
     clearTimeout(saveTimer);
+    loadToken += 1;
     markerCleanups.forEach((fn) => fn?.());
+    roomCleanups.forEach((fn) => fn?.());
+    autoCleanups.forEach((fn) => fn?.());
     cleanups.forEach((fn) => fn());
   };
 }

@@ -456,7 +456,7 @@ function validBackground(value) {
 }
 let widgetLayout = readJson('widget-layout.json', {});
 // Floor plans (frontend/js/floorplan.js): a Homey dashboard shown as plans instead of columns. Per dashboard id:
-// { showNames, floors: [{ id, name, image, markers: [{ id, deviceId, x, y }] }] }, x and y from 0 to 1 on the picture.
+// { showNames, floors: [{ id, name, image, rooms?, markers: [{ id, deviceId, x, y }] }] }, x and y from 0 to 1 on the picture.
 let floorplans = readJson('floorplans.json', {});
 function cleanFloorplan(body) {
   const id = (value) => typeof value === 'string' && /^[\w-]{1,64}$/.test(value);
@@ -470,6 +470,8 @@ function cleanFloorplan(body) {
       layers: (Array.isArray(floor.dxf.layers) ? floor.dxf.layers : []).filter((name) => typeof name === 'string').slice(0, 2000).map((name) => name.slice(0, 255)),
       lines: ['light', 'dark', 'colors'].includes(floor.dxf.lines) ? floor.dxf.lines : 'light',
     } } : {}),
+    // a room plan (an SVG with a <path class="room" data-name="…"> per room): rooms clickable, matched to zones by name
+    ...(floor.rooms === true && /\.svg$/.test(floor.image ?? '') ? { rooms: true } : {}),
     markers: (Array.isArray(floor.markers) ? floor.markers : []).slice(0, 300)
       .filter((m) => id(m?.id) && id(m?.deviceId) && Number.isFinite(m.x) && Number.isFinite(m.y))
       .map((m) => ({ id: m.id, deviceId: m.deviceId, x: Math.min(1, Math.max(0, m.x)), y: Math.min(1, Math.max(0, m.y)) })),
@@ -1235,6 +1237,30 @@ async function handle(req, res) {
     } catch (error) {
       return send(res, 400, { error: `De tekening kon niet gelezen worden: ${error.message}` });
     }
+  }
+  // A room plan: an SVG with a <path class="room" data-name="…"> per room (frontend/js/floorplan.js shows it inline,
+  // so it must hold no scripts, event handlers, links or anything that loads)
+  if (pathname === '/local/floorplan-svg' && req.method === 'POST') {
+    if (!isAuthenticated(req)) return send(res, 401, { error: 'Niet aangemeld' });
+    if (!req.headers.authorization || !isSameOrigin(req)) return send(res, 403, { error: 'Forbidden' });
+    let data;
+    try {
+      data = await readBinary(req, 10 * 1024 * 1024);
+    } catch {
+      return send(res, 413, { error: 'Het plan is groter dan 10 MB' });
+    }
+    const text = data.toString('utf8');
+    if (!/^\s*(?:<\?xml[^>]*>\s*)?<svg[\s>]/.test(text)) return send(res, 415, { error: 'Dit is geen SVG-bestand' });
+    if (/<script|<foreignObject|<iframe|<!ENTITY|<!DOCTYPE|\son\w+\s*=|href\s*=|url\s*\(|@import|javascript:/i.test(text)) {
+      return send(res, 400, { error: 'Het plan bevat scripts, links of verwijzingen naar buiten' });
+    }
+    const rooms = [...text.matchAll(/<path\b[^>]*\bclass="room"[^>]*>/g)]
+      .map((m) => m[0].match(/\bdata-name="([^"]*)"/)?.[1]).filter(Boolean);
+    if (rooms.length === 0) return send(res, 400, { error: 'Geen ruimtes gevonden (<path class="room" data-name="…">)' });
+    const image = `${crypto.createHash('sha256').update(data).digest('hex').slice(0, 20)}.svg`;
+    fs.mkdirSync(backgroundDir, { recursive: true });
+    fs.writeFileSync(path.join(backgroundDir, image), data);
+    return send(res, 200, { image, rooms });
   }
   // the layers of a drawing kept earlier (to choose other ones)
   if (pathname === '/local/floorplan-dxf' && req.method === 'GET') {
