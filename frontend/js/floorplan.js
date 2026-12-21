@@ -573,6 +573,7 @@ export function renderFloorplan(board, dashboardId) {
     autoCleanups = [];
     layer.querySelectorAll('.fp-marker.is-auto').forEach((node) => node.remove());
     for (const marker of autoMarkers) selected.delete(marker);
+    drawAlignBar();
     autoMarkers = [];
     if (!zoomed?.zoneId) return;
     const placed = new Set(plan.floors.flatMap((f) => f.markers.map((m) => m.deviceId)));
@@ -605,10 +606,88 @@ export function renderFloorplan(board, dashboardId) {
   const clearSelection = () => {
     for (const marker of selected) nodeOf.get(marker)?.classList.remove('is-selected');
     selected.clear();
+    drawAlignBar();
   };
   const select = (marker) => {
     selected.add(marker);
     nodeOf.get(marker)?.classList.add('is-selected');
+    drawAlignBar();
+  };
+  // a device laid out in a room (not kept) that is moved: from now on kept there
+  const keep = (marker) => {
+    if (!marker.auto) return;
+    delete marker.auto;
+    marker.id = newId();
+    floor().markers.push(marker);
+    autoMarkers = autoMarkers.filter((a) => a !== marker);
+    nodeOf.get(marker)?.classList.remove('is-auto');
+  };
+
+  // with two or more selected: a small bar to line them up (on the first, middle or last one) or space them evenly
+  const ALIGN_ICON = (d) => `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">${d}</svg>`;
+  const ALIGNS = [
+    { id: 'left', title: 'Align left', icon: '<path d="M4 3v18"/><rect x="7" y="6" width="12" height="4" rx="1"/><rect x="7" y="14" width="7" height="4" rx="1"/>' },
+    { id: 'hcenter', title: 'Center horizontally', icon: '<path d="M12 3v18"/><rect x="5" y="6" width="14" height="4" rx="1"/><rect x="8" y="14" width="8" height="4" rx="1"/>' },
+    { id: 'right', title: 'Align right', icon: '<path d="M20 3v18"/><rect x="5" y="6" width="12" height="4" rx="1"/><rect x="10" y="14" width="7" height="4" rx="1"/>' },
+    { id: 'top', title: 'Align top', icon: '<path d="M3 4h18"/><rect x="6" y="7" width="4" height="12" rx="1"/><rect x="14" y="7" width="4" height="7" rx="1"/>' },
+    { id: 'vcenter', title: 'Center vertically', icon: '<path d="M3 12h18"/><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="8" width="4" height="8" rx="1"/>' },
+    { id: 'bottom', title: 'Align bottom', icon: '<path d="M3 20h18"/><rect x="6" y="5" width="4" height="12" rx="1"/><rect x="14" y="10" width="4" height="7" rx="1"/>' },
+    { id: 'hspace', title: 'Space evenly horizontally', icon: '<path d="M3 4v16M21 4v16"/><rect x="6" y="8" width="4" height="8" rx="1"/><rect x="14" y="8" width="4" height="8" rx="1"/>' },
+    { id: 'vspace', title: 'Space evenly vertically', icon: '<path d="M4 3h16M4 21h16"/><rect x="8" y="6" width="8" height="4" rx="1"/><rect x="8" y="14" width="8" height="4" rx="1"/>' },
+  ];
+  const alignBar = el('div', 'fp-align');
+  for (const action of ALIGNS) {
+    const button = el('button', 'fp-align-button');
+    button.type = 'button';
+    button.dataset.align = action.id;
+    button.title = t(action.title);
+    button.setAttribute('aria-label', t(action.title));
+    button.innerHTML = ALIGN_ICON(action.icon);
+    button.addEventListener('pointerdown', (event) => event.stopPropagation());
+    button.addEventListener('click', (event) => {
+      event.stopPropagation();
+      align(action.id);
+    });
+    alignBar.append(button);
+  }
+  const count = el('span', 'fp-align-count');
+  alignBar.prepend(count);
+  alignBar.hidden = true;
+  stageWrap.append(alignBar);
+  function drawAlignBar() {
+    const n = selected.size;
+    alignBar.hidden = !(isEditing() && n >= 2);
+    count.textContent = t('{count} selected', { count: n });
+    alignBar.querySelectorAll('[data-align$="space"]').forEach((button) => { button.disabled = n < 3; });
+  }
+  const align = (how) => {
+    const list = [...selected];
+    if (list.length < 2) return;
+    const xs = list.map((m) => m.x);
+    const ys = list.map((m) => m.y);
+    const set = { left: ['x', Math.min(...xs)], right: ['x', Math.max(...xs)], hcenter: ['x', (Math.min(...xs) + Math.max(...xs)) / 2],
+      top: ['y', Math.min(...ys)], bottom: ['y', Math.max(...ys)], vcenter: ['y', (Math.min(...ys) + Math.max(...ys)) / 2] }[how];
+    if (set) {
+      for (const m of list) m[set[0]] = set[1];
+    } else {
+      // evenly spaced between the first and the last, in their order
+      const axis = how === 'hspace' ? 'x' : 'y';
+      if (list.length < 3) return;
+      list.sort((a, b) => a[axis] - b[axis]);
+      const first = list[0][axis];
+      const step = (list[list.length - 1][axis] - first) / (list.length - 1);
+      list.forEach((m, i) => { m[axis] = first + i * step; });
+    }
+    for (const m of list) {
+      keep(m);
+      const n = nodeOf.get(m);
+      if (!n) continue;
+      n.classList.add('is-aligning');
+      n.style.left = `${m.x * 100}%`;
+      n.style.top = `${m.y * 100}%`;
+      setTimeout(() => n.classList.remove('is-aligning'), 300);
+    }
+    save();
   };
   let lasso = null;
   stage.addEventListener('pointerdown', (event) => {
@@ -708,6 +787,7 @@ export function renderFloorplan(board, dashboardId) {
       event.stopPropagation();
       floor().markers = floor().markers.filter((m) => m.id !== marker.id);
       selected.delete(marker);
+      drawAlignBar();
       node.remove();
       save(true);
     });
@@ -758,15 +838,7 @@ export function renderFloorplan(board, dashboardId) {
       for (const g of group) nodeOf.get(g.m)?.classList.remove('is-dragging');
       if (isEditing()) {
         if (moved) {
-          for (const { m } of group) {
-            if (!m.auto) continue;
-            // a device laid out in the room: dragged, so it is kept there
-            delete m.auto;
-            m.id = newId();
-            floor().markers.push(m);
-            autoMarkers = autoMarkers.filter((a) => a !== m);
-            nodeOf.get(m)?.classList.remove('is-auto');
-          }
+          for (const { m } of group) keep(m);
           save();
         }
         return;

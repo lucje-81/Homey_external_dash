@@ -806,6 +806,14 @@ html.editing .fp-stage { touch-action: none; user-select: none; -webkit-user-sel
 .fp-lasso { position: absolute; z-index: 5; pointer-events: none; border: 1.5px dashed #5aa9ff; border-radius: 4px; background: color-mix(in srgb, #5aa9ff 14%, transparent); }
 .fp-marker.is-selected .fp-dot { outline: 2.5px solid #5aa9ff; outline-offset: 3px; }
 .fp-marker.is-selected { z-index: 2; }
+.fp-marker.is-aligning { transition: left .25s ease, top .25s ease; }
+.fp-align { position: absolute; z-index: 6; top: 10px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 2px; padding: 4px 6px;
+  border-radius: 12px; background: color-mix(in srgb, #1c1d22 92%, transparent); box-shadow: 0 2px 12px rgb(0 0 0 / .4); color: #fff; }
+.fp-align[hidden] { display: none; }
+.fp-align-count { padding: 0 8px 0 4px; font-size: 12px; font-weight: 700; color: #9fc8ff; white-space: nowrap; }
+.fp-align-button { display: grid; place-items: center; width: 34px; height: 34px; border: 0; border-radius: 8px; background: none; color: inherit; cursor: pointer; }
+.fp-align-button:hover:not(:disabled) { background: rgb(255 255 255 / .1); }
+.fp-align-button:disabled { opacity: .3; cursor: default; }
 .fp-marker.is-auto .fp-dot { outline: 1.5px dashed color-mix(in srgb, var(--c) 60%, transparent); outline-offset: 2px; }
 .fp.is-zoomed .fp-badges { display: none; }
 .fp-badge { position: absolute; transform: translate(-50%, -50%); display: inline-flex; align-items: center; gap: 6px; padding: 4px 9px; border: 0; border-radius: 12px;
