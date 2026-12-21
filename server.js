@@ -474,7 +474,8 @@ function cleanFloorplan(body) {
     ...(floor.rooms === true && /\.svg$/.test(floor.image ?? '') ? { rooms: true } : {}),
     markers: (Array.isArray(floor.markers) ? floor.markers : []).slice(0, 300)
       .filter((m) => id(m?.id) && id(m?.deviceId) && Number.isFinite(m.x) && Number.isFinite(m.y))
-      .map((m) => ({ id: m.id, deviceId: m.deviceId, x: Math.min(1, Math.max(0, m.x)), y: Math.min(1, Math.max(0, m.y)) })),
+      .map((m) => ({ id: m.id, deviceId: m.deviceId, x: Math.min(1, Math.max(0, m.x)), y: Math.min(1, Math.max(0, m.y)),
+        ...(['switch', 'sheet'].includes(m.tap) ? { tap: m.tap } : {}) })),
   }));
   return { showNames: body?.showNames !== false, floors };
 }

@@ -77,6 +77,15 @@ function markerState(device) {
   return { kind: 'off' };
 }
 
+// A tap switches lights, sockets and fans; everything else (a dishwasher, a TV, a boiler) opens its settings.
+// Per device it can be turned round in edit mode (marker.tap).
+const SWITCH_ON_TAP = ['light', 'socket', 'fan'];
+function tapSwitches(marker, device) {
+  if (marker.tap === 'switch') return true;
+  if (marker.tap === 'sheet') return false;
+  return isClass(device, ...SWITCH_ON_TAP);
+}
+
 // ----- the plan -----
 
 // Draws the plan of a dashboard into `board`; returns a cleanup
@@ -762,7 +771,24 @@ export function renderFloorplan(board, dashboardId) {
     const remove = el('button', 'fp-remove fp-edit-only', '×');
     remove.type = 'button';
     remove.setAttribute('aria-label', t('Remove'));
-    node.append(dot, label, remove);
+    // what a tap does, per device (edit mode): switch it, or open its settings
+    const mode = el('button', 'fp-mode fp-edit-only');
+    mode.type = 'button';
+    const showMode = () => {
+      const switches = device ? tapSwitches(marker, device) : false;
+      mode.textContent = switches ? '⏻' : '☰';
+      mode.title = switches ? t('A tap switches it on or off (tap here for its settings instead)') : t('A tap opens its settings (tap here to switch it instead)');
+      mode.setAttribute('aria-label', mode.title);
+    };
+    showMode();
+    mode.addEventListener('click', (event) => {
+      event.stopPropagation();
+      if (!device) return;
+      marker.tap = tapSwitches(marker, device) ? 'sheet' : 'switch';
+      showMode();
+      save(true);
+    });
+    node.append(dot, label, remove, mode);
     layer.append(node);
     if (!device) {
       node.classList.add('is-gone');
@@ -844,7 +870,7 @@ export function renderFloorplan(board, dashboardId) {
         return;
       }
       if (moved || held || !device) return;
-      const quick = quickActionCapability(device);
+      const quick = tapSwitches(marker, device) ? quickActionCapability(device) : null;
       if (quick) setCapability(device, quick.id, !quick.value, update);
       else openDeviceSheet(device);
     };
