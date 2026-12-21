@@ -99,8 +99,10 @@ curl -H "Authorization: Bearer <sleutel>" <HOMEY_URL>/api/manager/system/
 - **Plattegrond:** *Nieuw dashboard* → soort *Plattegrond*: schermvullend een afbeelding van je woning met de toestellen
   erop, in plaats van kolommen. In *Bewerken*: sleep een afbeelding van de verdieping erop (of *Afbeelding plattegrond*),
   *Toestel toevoegen* en sleep het naar zijn plaats, × haalt het weg, *+ Verdieping* voor nog een verdieping (tik op de
-  naam van de gekozen verdieping om ze te hernoemen), *Namen tonen* aan of uit. Daarna: tik op een lamp of schakelaar
-  om ze aan of uit te zetten, houd ze ingedrukt (of tik op een ander toestel) voor de pop-up met alle instellingen.
+  naam van de gekozen verdieping om ze te hernoemen), *Namen tonen* aan of uit. Daarna: tik op een lamp, stopcontact of
+  ventilator om die aan of uit te zetten, houd ze ingedrukt voor de pop-up met alle instellingen; een tik op elk ander
+  toestel (vaatwas, tv, ketel …) opent meteen die pop-up. Per toestel om te draaien in *Bewerken* met het blauwe knopje
+  (⏻ = tik schakelt, ☰ = tik opent de instellingen).
   Lampen die branden lichten geel op, thermostaten en temperatuursensoren tonen de temperatuur, een open deur of raam
   wordt rood, beweging blauw. De plattegronden blijven in de datamap van de container; de Homey-app toont dit dashboard leeg.
   **DXF:** sleep een DXF-tekening op de verdieping (of kies ze met *Afbeelding plattegrond*): kies welke lagen meekomen
