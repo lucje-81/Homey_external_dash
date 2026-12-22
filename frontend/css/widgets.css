@@ -770,6 +770,11 @@ html.floorplan .board { display: block; overflow: hidden; padding: 0 16px 16px; 
 .fp-marker[data-kind="on"] .fp-dot { --c: #f5c542; box-shadow: 0 0 18px 2px color-mix(in srgb, #f5c542 55%, transparent); background: color-mix(in srgb, #f5c542 30%, #1c1d22); }
 .fp-marker[data-kind="temp"] .fp-dot { --c: #e0952a; padding: 0 9px; }
 .fp-marker[data-kind="open"] .fp-dot { --c: #e0494a; }
+/* a gate: open (orange, glowing), half open, closed (green) */
+.fp-marker[data-kind="gate-open"] .fp-dot { --c: #f08c2e; box-shadow: 0 0 16px 2px color-mix(in srgb, #f08c2e 50%, transparent); background: color-mix(in srgb, #f08c2e 28%, #1c1d22); }
+.fp-marker[data-kind="gate-half"] .fp-dot { --c: #f0c02e; }
+.fp-marker[data-kind="gate-closed"] .fp-dot { --c: #3fae5a; }
+.fp-gate { display: grid; place-items: center; color: var(--c); }
 .fp-marker[data-kind="motion"] .fp-dot { --c: #2f8fdd; animation: fp-pulse 1.4s ease-in-out infinite; }
 .fp-marker[data-kind="alarm"] .fp-dot { --c: #e0494a; animation: fp-pulse .8s ease-in-out infinite; }
 .fp-marker.is-gone .fp-dot { opacity: .4; }

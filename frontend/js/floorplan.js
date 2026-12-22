@@ -59,9 +59,37 @@ const temperatureOf = (device) => {
   return temperature?.value != null ? `${Number(temperature.value).toFixed(1).replace('.', ',')}°` : null;
 };
 
+// A gate or garage door (class garagedoor, or a window covering named poort/gate/garage): drawn open or closed
+const GATE_NAME = /poort|gate|garage ?(deur|door)|garagedeur|portail|tor\b/i;
+function gateState(device) {
+  const caps = device.capabilitiesObj ?? {};
+  if (caps.garagedoor_closed && caps.garagedoor_closed.value != null) return caps.garagedoor_closed.value ? 'closed' : 'open';
+  const isGate = isClass(device, 'garagedoor') || GATE_NAME.test(device.name ?? '');
+  if (!isGate) return null;
+  const moving = caps.windowcoverings_state?.value;
+  if (moving === 'up') return 'open';
+  if (moving === 'down') return 'closed';
+  const set = caps.windowcoverings_set?.value;
+  if (set != null) return set >= 0.95 ? 'open' : set <= 0.05 ? 'closed' : 'half';
+  if (moving === 'idle') return 'half';
+  return null;
+}
+const GATE_ICON = {
+  closed: '<path d="M3 10 12 4l9 6"/><path d="M5 10v10h14V10"/><path d="M7 12h10M7 14.5h10M7 17h10M7 19.5h10"/>',
+  half: '<path d="M3 10 12 4l9 6"/><path d="M5 10v10M19 10v10"/><path d="M7 12h10M7 14.5h10M7 17h10"/>',
+  open: '<path d="M3 10 12 4l9 6"/><path d="M5 10v10M19 10v10"/><path d="M7 12h10"/>',
+};
+function gateIcon(gate) {
+  const icon = el('span', 'fp-icon fp-gate');
+  icon.innerHTML = `<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${GATE_ICON[gate]}</svg>`;
+  return icon;
+}
+
 function markerState(device) {
   const caps = device.capabilitiesObj ?? {};
   if (device.available === false) return { kind: 'off', label: t('No Response') };
+  const gate = gateState(device);
+  if (gate) return { kind: `gate-${gate}`, gate, text: t({ open: 'Open', closed: 'Closed', half: 'Half open' }[gate]) };
   if (caps.alarm_smoke?.value || caps.alarm_fire?.value || caps.alarm_water?.value || caps.alarm_co?.value) return { kind: 'alarm' };
   if (caps.alarm_contact?.value) return { kind: 'open' };
   if (caps.alarm_motion?.value) return { kind: 'motion' };
@@ -967,7 +995,7 @@ export function renderFloorplan(board, dashboardId) {
       if (!device) return;
       const s = markerState(device);
       node.dataset.kind = s.kind;
-      dot.replaceChildren(s.kind === 'temp' ? el('span', 'fp-temp', s.text) : deviceIcon(device, 'fp-icon'));
+      dot.replaceChildren(s.kind === 'temp' ? el('span', 'fp-temp', s.text) : s.gate ? gateIcon(s.gate) : deviceIcon(device, 'fp-icon'));
       label.textContent = '';
       label.append(el('span', 'fp-name', device.name));
       const extra = s.kind === 'temp' ? null : (s.dim ?? s.text);
