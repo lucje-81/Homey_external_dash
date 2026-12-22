@@ -255,10 +255,18 @@ export function renderFloorplan(board, dashboardId) {
     });
     tabs.append(addFloor);
     if (zoomed) {
-      const back = el('button', 'fp-tab fp-back is-on', `‹ ${t('Overview')} · ${zoomed.name}`);
+      const shown = rooms.find((room) => room.name === zoomed.name)?.zone?.name ?? zoomed.name;
+      const back = el('button', 'fp-tab fp-back is-on', `‹ ${t('Overview')} · ${shown}`);
       back.type = 'button';
       back.addEventListener('click', () => zoomOut());
       tabs.prepend(back);
+      // edit mode: which Homey zone this room is
+      if (isEditing()) {
+        const link = el('button', 'fp-tab fp-link', `${t('Zone')}: ${rooms.find((room) => room.name === zoomed.name)?.zone?.name ?? t('none')} ▾`);
+        link.type = 'button';
+        link.addEventListener('click', () => pickZone(zoomed.name));
+        back.after(link);
+      }
     }
     // hidden when there is only one floor and nothing to edit
     tabs.classList.toggle('is-single', plan.floors.length < 2);
@@ -387,7 +395,9 @@ export function renderFloorplan(board, dashboardId) {
       save(true);
       drawBar();
       drawFloor();
-      const missing = rooms.filter((name) => !zoneByName(name));
+      linkRooms(f, rooms);
+      save(true);
+      const missing = rooms.filter((name) => !zoneOfRoom(f, name));
       toast(missing.length ? t('Rooms without a zone of the same name: {names}', { names: missing.join(', ') }) : t('{count} rooms linked to their zones', { count: rooms.length }));
     } catch (error) {
       toast(error.message);
@@ -512,6 +522,28 @@ export function renderFloorplan(board, dashboardId) {
   // ----- a room plan: the SVG inline, one badge per room, zoom on a room -----
   const normal = (name) => String(name ?? '').trim().toLowerCase();
   const zoneByName = (name) => Object.values(state.data.zones ?? {}).find((zone) => normal(zone.name) === normal(name));
+  // a room's zone: kept per floor by zone id (f.roomZones[room name in the plan]), so that renaming the zone in
+  // Homey keeps the link; a room without a link is matched by name once, and that link is kept from then on.
+  // '' means: deliberately no zone.
+  const linkRooms = (f, names) => {
+    const zones = state.data.zones ?? {};
+    let changed = false;
+    f.roomZones ??= {};
+    for (const name of names) {
+      const kept = f.roomZones[name];
+      if (kept === '' || (kept && zones[kept])) continue;
+      const zone = zoneByName(name);
+      if (zone) {
+        f.roomZones[name] = zone.id;
+        changed = true;
+      }
+    }
+    return changed;
+  };
+  const zoneOfRoom = (f, name) => {
+    const id = f.roomZones?.[name];
+    return id ? state.data.zones?.[id] ?? null : null;
+  };
   let loadToken = 0;
   const showRoomPlan = async (f) => {
     const token = ++loadToken;
@@ -555,8 +587,14 @@ export function renderFloorplan(board, dashboardId) {
       const at = label && !turned
         ? { u: (Number(label.getAttribute('x')) - vb.x) / vb.width, v: (Number(label.getAttribute('y')) - vb.y) / vb.height, below: true }
         : { u: (box.u0 + box.u1) / 2, v: (box.v0 + box.v1) / 2 + (turned ? 0.12 * (box.v1 - box.v0) : 0), below: false };
-      return { name, path, box, at, zone: zoneByName(name) };
+      return { name, path, box, at, label };
     });
+    // the links to the zones (a new room found by its name is kept), and each label shows its zone's name now
+    if (linkRooms(f, rooms.map((room) => room.name))) save();
+    for (const room of rooms) {
+      room.zone = zoneOfRoom(f, room.name);
+      if (room.label && room.zone && room.label.textContent !== room.zone.name) room.label.textContent = room.zone.name;
+    }
     for (const room of rooms) drawBadge(room);
     fit();
     if (zoomed) {
@@ -623,6 +661,7 @@ export function renderFloorplan(board, dashboardId) {
     const room = path && rooms.find((r) => r.path === path);
     roomPress = { x: event.clientX, y: event.clientY, room, held: false };
     if (room?.zone && !isEditing()) roomPress.timer = setTimeout(() => { roomPress.held = true; openZoneSheet('lights', room.zone.id); }, 600);
+    else if (room && isEditing()) roomPress.timer = setTimeout(() => { roomPress.held = true; pickZone(room.name); }, 600);
   });
   roomHolder.addEventListener('pointermove', (event) => {
     if (roomPress && Math.hypot(event.clientX - roomPress.x, event.clientY - roomPress.y) > 8) clearTimeout(roomPress.timer);
@@ -1131,6 +1170,51 @@ export function renderFloorplan(board, dashboardId) {
   };
 
   // ----- adding a device: a list with a search field, the device lands in the middle -----
+  // choose the Homey zone of a room of the plan (edit mode)
+  const pickZone = (roomName) => {
+    const f = floor();
+    const zones = state.data.zones ?? {};
+    const path = (zone) => {
+      const names = [];
+      for (let z = zone, i = 0; z && i < 10; z = zones[z.parent], i += 1) names.unshift(z.name);
+      return names;
+    };
+    const dialog = el('dialog', 'widget-settings fp-picker');
+    const header = el('div', 'ws-header');
+    const close = el('button', 'sheet-close', '×');
+    close.type = 'button';
+    close.addEventListener('click', () => dialog.close());
+    header.append(close, el('h2', 'ws-title', t('Zone of {room}', { room: roomName })), el('span', 'ws-action-spacer'));
+    const content = el('div', 'ws-content');
+    const list = el('div', 'ws-group fp-list');
+    content.append(list);
+    dialog.append(header, content);
+    dialog.addEventListener('close', () => dialog.remove());
+    dialog.addEventListener('click', (event) => { if (event.target === dialog) dialog.close(); });
+    const current = f.roomZones?.[roomName] ?? '';
+    const choose = (zoneId) => {
+      f.roomZones = { ...(f.roomZones ?? {}), [roomName]: zoneId };
+      save(true);
+      dialog.close();
+      drawFloor();
+      drawBar();
+    };
+    const row = (text, sub, zoneId, depth = 0) => {
+      const button = el('button', 'ws-row');
+      button.type = 'button';
+      button.style.paddingLeft = `${16 + depth * 18}px`;
+      button.append(el('span', 'ws-label', text), el('span', 'ws-value', `${sub}${zoneId === current ? ' ✓' : ''}`));
+      button.addEventListener('click', () => choose(zoneId));
+      return button;
+    };
+    list.append(row(t('No zone'), '', ''));
+    const sorted = Object.values(zones).map((zone) => ({ zone, path: path(zone) }))
+      .sort((a, b) => a.path.join('\u0000').localeCompare(b.path.join('\u0000')));
+    for (const { zone, path: names } of sorted) list.append(row(zone.name, '', zone.id, names.length - 1));
+    document.body.append(dialog);
+    dialog.showModal();
+  };
+
   const pickDevice = () => {
     const dialog = el('dialog', 'widget-settings fp-picker');
     const header = el('div', 'ws-header');

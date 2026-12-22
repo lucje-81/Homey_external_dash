@@ -472,6 +472,11 @@ function cleanFloorplan(body) {
     } } : {}),
     // a room plan (an SVG with a <path class="room" data-name="…"> per room): rooms clickable, matched to zones by name
     ...(floor.rooms === true && /\.svg$/.test(floor.image ?? '') ? { rooms: true } : {}),
+    // per room of a room plan (its name in the plan) the id of its Homey zone, or '' for none: survives a rename in Homey
+    ...(floor.roomZones && typeof floor.roomZones === 'object' && !Array.isArray(floor.roomZones) ? {
+      roomZones: Object.fromEntries(Object.entries(floor.roomZones).slice(0, 200)
+        .filter(([name, zoneId]) => typeof name === 'string' && name.length <= 80 && (zoneId === '' || id(zoneId)))),
+    } : {}),
     // devices taken off this plan: not laid out again in their room when zoomed in
     ...(Array.isArray(floor.hidden) && floor.hidden.length ? {
       hidden: [...new Set(floor.hidden.filter((id) => typeof id === 'string' && /^[\w.:-]{1,64}$/.test(id)))].slice(0, 500),
