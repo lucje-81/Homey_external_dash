@@ -97,7 +97,8 @@ curl -H "Authorization: Bearer <sleutel>" <HOMEY_URL>/api/manager/system/
   meteen op je Homey bewaard en is dus ook in de Homey-app te zien. Alle soorten widgets kunnen toegevoegd en ingesteld
   worden, ook zones, zonebediening, sensoren, camera's en webpagina's.
 - **Plattegrond:** *Nieuw dashboard* → soort *Plattegrond*: schermvullend een afbeelding van je woning met de toestellen
-  erop, in plaats van kolommen. In *Bewerken*: sleep een afbeelding van de verdieping erop (of *Afbeelding plattegrond*),
+  erop, in plaats van kolommen. In *Bewerken* maak je elke wijziging ongedaan met ↶ (Ctrl+Z) en herhaal je ze met ↷
+  (Ctrl+Y of Ctrl+Shift+Z). In *Bewerken*: sleep een afbeelding van de verdieping erop (of *Afbeelding plattegrond*),
   *Toestel toevoegen* en sleep het naar zijn plaats, × haalt het weg, *+ Verdieping* voor nog een verdieping (tik op de
   naam van de gekozen verdieping om ze te hernoemen), *Namen tonen* aan of uit. Daarna: tik op een lamp, stopcontact of
   ventilator om die aan of uit te zetten, houd ze ingedrukt voor de pop-up met alle instellingen; een tik op elk ander

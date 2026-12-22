@@ -841,3 +841,5 @@ html.editing .fp-stage { touch-action: none; user-select: none; -webkit-user-sel
 .fp-colour { display: flex; align-items: center; gap: 8px; cursor: pointer; }
 .fp-mode { position: absolute; top: -8px; left: -10px; width: 22px; height: 22px; border: 0; border-radius: 50%; padding: 0;
   background: var(--shortcut, #2f8fdd); color: #fff; font-size: 12px; line-height: 22px; justify-content: center; cursor: pointer; }
+.fp-tools .fp-undo { min-width: 40px; font-size: 18px; padding-left: 10px; padding-right: 10px; }
+.fp-tools .fp-undo[disabled] { opacity: .35; }

@@ -372,6 +372,8 @@ export const NL = {
   'Sound on': 'Geluid aan',
   'Sound off': 'Geluid uit',
   Talk: 'Spreken',
+  Undo: 'Ongedaan maken',
+  Redo: 'Opnieuw',
   'A tap switches it on or off (tap here for its settings instead)': 'Een tik zet het aan of uit (tik hier om in plaats daarvan de instellingen te openen)',
   'A tap opens its settings (tap here to switch it instead)': 'Een tik opent de instellingen (tik hier om het in plaats daarvan aan of uit te zetten)',
   'Layers': 'Lagen',
