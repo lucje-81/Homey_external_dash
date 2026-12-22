@@ -478,7 +478,8 @@ function cleanFloorplan(body) {
     } : {}),
     markers: (Array.isArray(floor.markers) ? floor.markers : []).slice(0, 300)
       .filter((m) => id(m?.id) && id(m?.deviceId) && Number.isFinite(m.x) && Number.isFinite(m.y))
-      .map((m) => ({ id: m.id, deviceId: m.deviceId, x: Math.min(1, Math.max(0, m.x)), y: Math.min(1, Math.max(0, m.y)),
+      .map((m) => ({ id: m.id, deviceId: m.deviceId, // a room plan can reach past its frame (a garden around the house): a little room outside 0..1
+        x: Math.min(4, Math.max(-3, m.x)), y: Math.min(4, Math.max(-3, m.y)),
         ...(['switch', 'sheet'].includes(m.tap) ? { tap: m.tap } : {}) })),
   }));
   return { showNames: body?.showNames !== false, floors };

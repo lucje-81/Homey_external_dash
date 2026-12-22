@@ -593,6 +593,22 @@ export function renderFloorplan(board, dashboardId) {
   document.addEventListener('keydown', onKey);
   cleanups.push(() => document.removeEventListener('keydown', onKey));
 
+  // where devices may go (0..1 is the plan's frame): with a room plan as far as its rooms reach (a garden
+  // around the house), otherwise the picture
+  const bounds = () => {
+    const b = { u0: 0, v0: 0, u1: 1, v1: 1 };
+    if (floor()?.rooms !== true) return b;
+    for (const room of rooms) {
+      b.u0 = Math.min(b.u0, room.box.u0);
+      b.v0 = Math.min(b.v0, room.box.v0);
+      b.u1 = Math.max(b.u1, room.box.u1);
+      b.v1 = Math.max(b.v1, room.box.v1);
+    }
+    // a little margin: a device's dot (above its name) can sit right on the outer boundary
+    const mu = (b.u1 - b.u0) * 0.02;
+    const mv = (b.v1 - b.v0) * 0.04;
+    return { u0: b.u0 - mu, v0: b.v0 - mv, u1: b.u1 + mu, v1: b.v1 + mv };
+  };
   // is a point (0..1 on the plan) inside a room's shape
   const pointInRoom = (path, x, y) => {
     const vb = planSvg?.viewBox.baseVal;
@@ -811,7 +827,9 @@ export function renderFloorplan(board, dashboardId) {
     const target = new Map();
     ordered.forEach((g, i) => g.forEach((m) => target.set(m, means[0] + i * step)));
     const shift = ref && target.has(ref) ? ref[key] - target.get(ref) : 0;
-    for (const [m, value] of target) m[key] = Math.min(1, Math.max(0, value + shift));
+    const b = bounds();
+    const [lo, hi] = key === 'x' ? [b.u0, b.u1] : [b.v0, b.v1];
+    for (const [m, value] of target) m[key] = Math.min(hi, Math.max(lo, value + shift));
   };
   const align = (how) => {
     const list = [...selected];
@@ -990,6 +1008,7 @@ export function renderFloorplan(board, dashboardId) {
         if (!selected.has(marker)) clearSelection();
         const group = selected.size > 1 ? [...selected] : [marker];
         press.group = group.map((m) => ({ m, x: m.x, y: m.y }));
+        press.bounds = bounds();
       }
       if (!isEditing() && device) press.timer = setTimeout(() => { press.held = true; openDeviceSheet(device); }, 550);
     });
@@ -1002,8 +1021,8 @@ export function renderFloorplan(board, dashboardId) {
       let dx = (event.clientX - press.x) / press.box.width;
       let dy = (event.clientY - press.y) / press.box.height;
       for (const g of press.group) {
-        dx = Math.min(1 - g.x, Math.max(-g.x, dx));
-        dy = Math.min(1 - g.y, Math.max(-g.y, dy));
+        dx = Math.min(press.bounds.u1 - g.x, Math.max(press.bounds.u0 - g.x, dx));
+        dy = Math.min(press.bounds.v1 - g.y, Math.max(press.bounds.v0 - g.y, dy));
       }
       for (const g of press.group) {
         g.m.x = g.x + dx;
