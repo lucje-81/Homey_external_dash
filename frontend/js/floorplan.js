@@ -61,11 +61,39 @@ const temperatureOf = (device) => {
 
 // A gate or garage door (class garagedoor, or a window covering named poort/gate/garage): drawn open or closed
 const GATE_NAME = /poort|gate|garage ?(deur|door)|garagedeur|portail|tor\b/i;
+// Contact sensors at the end positions of a gate, in its zone: "<gate word> … toe/dicht/closed" (closed when its
+// contact is closed) and "<gate word> … open" (open when its contact is closed). They know where the gate really is,
+// also after the remote was used, so they come before what Homey last sent to it.
+const isGateDevice = (device) => {
+  const caps = device.capabilitiesObj ?? {};
+  if (isClass(device, 'garagedoor') || caps.garagedoor_closed) return true;
+  // a window covering named as a gate (not its lamps, buttons or sensors)
+  return GATE_NAME.test(device.name ?? '') && Boolean(caps.windowcoverings_state || caps.windowcoverings_set);
+};
+function gateSensors(device) {
+  if (!isGateDevice(device)) return {};
+  const found = {};
+  for (const other of Object.values(state.data?.devices ?? {})) {
+    if (other.id === device.id || other.zone !== device.zone || !other.capabilitiesObj?.alarm_contact) continue;
+    if (!GATE_NAME.test(other.name ?? '')) continue;
+    if (/\b(toe|dicht|gesloten|closed|ferm)/i.test(other.name)) found.closed ??= other;
+    else if (/\bopen/i.test(other.name)) found.open ??= other;
+  }
+  return found;
+}
 function gateState(device) {
   const caps = device.capabilitiesObj ?? {};
+  const sensors = gateSensors(device);
+  if (sensors.closed || sensors.open) {
+    // a closed contact: the gate is at that sensor
+    const at = (sensor) => sensor && sensor.available !== false && sensor.capabilitiesObj.alarm_contact.value === false;
+    if (at(sensors.closed)) return 'closed';
+    if (at(sensors.open)) return 'open';
+    // at neither end: on its way, or stopped half way; with only a "closed" sensor: open
+    return sensors.open ? 'half' : 'open';
+  }
   if (caps.garagedoor_closed && caps.garagedoor_closed.value != null) return caps.garagedoor_closed.value ? 'closed' : 'open';
-  const isGate = isClass(device, 'garagedoor') || GATE_NAME.test(device.name ?? '');
-  if (!isGate) return null;
+  if (!isGateDevice(device)) return null;
   const moving = caps.windowcoverings_state?.value;
   if (moving === 'up') return 'open';
   if (moving === 'down') return 'closed';
@@ -1005,6 +1033,8 @@ export function renderFloorplan(board, dashboardId) {
     };
     update();
     if (device) cleanupList.push(watchDevice(device, update));
+    // a gate: also follow its end-position sensors
+    if (device) for (const sensor of Object.values(gateSensors(device))) cleanupList.push(watchDevice(sensor, update));
 
     remove.addEventListener('click', (event) => {
       event.stopPropagation();
