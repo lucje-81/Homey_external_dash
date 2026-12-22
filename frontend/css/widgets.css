@@ -808,6 +808,8 @@ html.editing .fp-stage { touch-action: none; user-select: none; -webkit-user-sel
 .fp-lasso { position: absolute; z-index: 5; pointer-events: none; border: 1.5px dashed #5aa9ff; border-radius: 4px; background: color-mix(in srgb, #5aa9ff 14%, transparent); }
 .fp-marker.is-selected .fp-dot { outline: 2.5px solid #5aa9ff; outline-offset: 3px; }
 .fp-marker.is-selected { z-index: 2; }
+.fp-marker.is-anchor .fp-dot { outline-color: #ff9f43; outline-width: 3px; }
+.fp-marker.is-anchor::after { content: ''; position: absolute; left: 50%; top: -9px; width: 8px; height: 8px; border-radius: 50%; background: #ff9f43; transform: translateX(-50%); pointer-events: none; }
 .fp-marker.is-aligning { transition: left .25s ease, top .25s ease; }
 .fp-align { position: absolute; z-index: 6; top: 10px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 2px; padding: 4px 6px;
   border-radius: 12px; background: color-mix(in srgb, #1c1d22 92%, transparent); box-shadow: 0 2px 12px rgb(0 0 0 / .4); color: #fff; }

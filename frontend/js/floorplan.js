@@ -688,9 +688,17 @@ export function renderFloorplan(board, dashboardId) {
   // ----- in edit mode: drag a frame over the plan to select devices, then drag one of them to move them all -----
   const selected = new Set();
   const nodeOf = new WeakMap();
+  // the reference: the device nearest to where the frame was started (or the one tapped); it stays put when lining up
+  let anchor = null;
+  const setAnchor = (marker) => {
+    if (anchor) nodeOf.get(anchor)?.classList.remove('is-anchor');
+    anchor = marker;
+    if (anchor) nodeOf.get(anchor)?.classList.add('is-anchor');
+  };
   const clearSelection = () => {
     for (const marker of selected) nodeOf.get(marker)?.classList.remove('is-selected');
     selected.clear();
+    setAnchor(null);
     drawAlignBar();
   };
   const select = (marker) => {
@@ -711,14 +719,11 @@ export function renderFloorplan(board, dashboardId) {
   // with two or more selected: a small bar to line them up (on the first, middle or last one) or space them evenly
   const ALIGN_ICON = (d) => `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">${d}</svg>`;
   const ALIGNS = [
-    { id: 'left', title: 'Align left', icon: '<path d="M4 3v18"/><rect x="7" y="6" width="12" height="4" rx="1"/><rect x="7" y="14" width="7" height="4" rx="1"/>' },
-    { id: 'hcenter', title: 'Center horizontally', icon: '<path d="M12 3v18"/><rect x="5" y="6" width="14" height="4" rx="1"/><rect x="8" y="14" width="8" height="4" rx="1"/>' },
-    { id: 'right', title: 'Align right', icon: '<path d="M20 3v18"/><rect x="5" y="6" width="12" height="4" rx="1"/><rect x="10" y="14" width="7" height="4" rx="1"/>' },
-    { id: 'top', title: 'Align top', icon: '<path d="M3 4h18"/><rect x="6" y="7" width="4" height="12" rx="1"/><rect x="14" y="7" width="4" height="7" rx="1"/>' },
-    { id: 'vcenter', title: 'Center vertically', icon: '<path d="M3 12h18"/><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="8" width="4" height="8" rx="1"/>' },
-    { id: 'bottom', title: 'Align bottom', icon: '<path d="M3 20h18"/><rect x="6" y="5" width="4" height="12" rx="1"/><rect x="14" y="10" width="4" height="7" rx="1"/>' },
-    { id: 'hspace', title: 'Space evenly horizontally', icon: '<path d="M3 4v16M21 4v16"/><rect x="6" y="8" width="4" height="8" rx="1"/><rect x="14" y="8" width="4" height="8" rx="1"/>' },
-    { id: 'vspace', title: 'Space evenly vertically', icon: '<path d="M4 3h16M4 21h16"/><rect x="8" y="6" width="8" height="4" rx="1"/><rect x="8" y="14" width="8" height="4" rx="1"/>' },
+    { id: 'column', title: 'In one column with the reference', icon: '<path d="M12 3v18"/><rect x="6" y="5" width="12" height="4" rx="1"/><rect x="8" y="15" width="8" height="4" rx="1"/>' },
+    { id: 'row', title: 'In one row with the reference', icon: '<path d="M3 12h18"/><rect x="5" y="6" width="4" height="12" rx="1"/><rect x="15" y="8" width="4" height="8" rx="1"/>' },
+    { id: 'hspace', title: 'Space the columns evenly', icon: '<path d="M3 4v16M21 4v16"/><rect x="6" y="8" width="4" height="8" rx="1"/><rect x="14" y="8" width="4" height="8" rx="1"/>' },
+    { id: 'vspace', title: 'Space the rows evenly', icon: '<path d="M4 3h16M4 21h16"/><rect x="8" y="6" width="8" height="4" rx="1"/><rect x="8" y="14" width="8" height="4" rx="1"/>' },
+    { id: 'grid', title: 'Grid: rows and columns, evenly spaced', icon: '<rect x="4" y="4" width="5" height="5" rx="1"/><rect x="15" y="4" width="5" height="5" rx="1"/><rect x="4" y="15" width="5" height="5" rx="1"/><rect x="15" y="15" width="5" height="5" rx="1"/>' },
   ];
   const alignBar = el('div', 'fp-align');
   for (const action of ALIGNS) {
@@ -743,25 +748,67 @@ export function renderFloorplan(board, dashboardId) {
     const n = selected.size;
     alignBar.hidden = !(isEditing() && n >= 2);
     count.textContent = t('{count} selected', { count: n });
-    alignBar.querySelectorAll('[data-align$="space"]').forEach((button) => { button.disabled = n < 3; });
+    alignBar.querySelectorAll('[data-align$="space"], [data-align="grid"]').forEach((button) => { button.disabled = n < 3; });
   }
+  // groups of values that lie close together (a column of devices, a row): split where the gaps are large
+  const clusters = (items, key, size) => {
+    const sorted = [...items].sort((a, b) => a[key] - b[key]);
+    const gaps = sorted.slice(1).map((m, i) => (m[key] - sorted[i][key]) * size);
+    const split = Math.max(28, 0.4 * Math.max(0, ...gaps));
+    const groups = [[sorted[0]]];
+    sorted.slice(1).forEach((m, i) => { if (gaps[i] > split) groups.push([m]); else groups.at(-1).push(m); });
+    return groups;
+  };
+  const mean = (list, key) => list.reduce((sum, m) => sum + m[key], 0) / list.length;
+  // columns and rows of the selection: clear columns (or rows) first, the rows (or columns) then by order within them
+  const gridOf = (list) => {
+    const W = stage.offsetWidth || 1;
+    const H = stage.offsetHeight || 1;
+    let cols = clusters(list, 'x', W);
+    let rows = clusters(list, 'y', H);
+    const clear = (groups) => groups.length > 1 && groups.length < list.length;
+    const byRank = (groups, key) => {
+      const depth = Math.max(...groups.map((g) => g.length));
+      const out = Array.from({ length: depth }, () => []);
+      for (const g of groups) {
+        const sorted = [...g].sort((a, b) => a[key] - b[key]);
+        // a shorter column: each device to the row nearest to it
+        sorted.forEach((m, i) => out[g.length === depth ? i : Math.round(i * (depth - 1) / Math.max(1, g.length - 1))].push(m));
+      }
+      return out.filter((g) => g.length);
+    };
+    if (clear(cols) && !clear(rows)) rows = byRank(cols, 'y');
+    else if (clear(rows) && !clear(cols)) cols = byRank(rows, 'x');
+    return { cols, rows };
+  };
+  // evenly spaced between the first and the last group, then all moved so that the reference stays where it is
+  const spread = (groups, key, ref) => {
+    if (groups.length < 2) return;
+    const means = groups.map((g) => mean(g, key)).sort((a, b) => a - b);
+    const ordered = [...groups].sort((a, b) => mean(a, key) - mean(b, key));
+    const step = (means.at(-1) - means[0]) / (ordered.length - 1);
+    const target = new Map();
+    ordered.forEach((g, i) => g.forEach((m) => target.set(m, means[0] + i * step)));
+    const shift = ref && target.has(ref) ? ref[key] - target.get(ref) : 0;
+    for (const [m, value] of target) m[key] = Math.min(1, Math.max(0, value + shift));
+  };
   const align = (how) => {
     const list = [...selected];
     if (list.length < 2) return;
-    const xs = list.map((m) => m.x);
-    const ys = list.map((m) => m.y);
-    const set = { left: ['x', Math.min(...xs)], right: ['x', Math.max(...xs)], hcenter: ['x', (Math.min(...xs) + Math.max(...xs)) / 2],
-      top: ['y', Math.min(...ys)], bottom: ['y', Math.max(...ys)], vcenter: ['y', (Math.min(...ys) + Math.max(...ys)) / 2] }[how];
-    if (set) {
-      for (const m of list) m[set[0]] = set[1];
-    } else {
-      // evenly spaced between the first and the last, in their order
-      const axis = how === 'hspace' ? 'x' : 'y';
+    const ref = anchor && selected.has(anchor) ? anchor : list[0];
+    if (how === 'column') for (const m of list) m.x = ref.x;
+    else if (how === 'row') for (const m of list) m.y = ref.y;
+    else {
       if (list.length < 3) return;
-      list.sort((a, b) => a[axis] - b[axis]);
-      const first = list[0][axis];
-      const step = (list[list.length - 1][axis] - first) / (list.length - 1);
-      list.forEach((m, i) => { m[axis] = first + i * step; });
+      const { cols, rows } = gridOf(list);
+      // a single line of devices: spaced along it
+      if (how === 'hspace' || how === 'grid') spread(cols.length > 1 ? cols : list.map((m) => [m]), 'x', ref);
+      if (how === 'vspace' || how === 'grid') spread(rows.length > 1 ? rows : list.map((m) => [m]), 'y', ref);
+      if (how === 'grid') {
+        // each row and each column on one line, through the reference's row and column
+        for (const g of cols) { const x = g.includes(ref) ? ref.x : mean(g, 'x'); g.forEach((m) => { m.x = x; }); }
+        for (const g of rows) { const y = g.includes(ref) ? ref.y : mean(g, 'y'); g.forEach((m) => { m.y = y; }); }
+      }
     }
     for (const m of list) {
       keep(m);
@@ -818,8 +865,13 @@ export function renderFloorplan(board, dashboardId) {
         if (!b) continue;
         const x = b.left + b.width / 2;
         const y = b.top + b.height / 2;
-        if (x >= r.left && x <= r.right && y >= r.top && y <= r.bottom) select(marker);
+        if (x >= r.left && x <= r.right && y >= r.top && y <= r.bottom) {
+          select(marker);
+          const distance = Math.hypot(x - lasso.x, y - lasso.y);
+          if (!lasso.near || distance < lasso.near.distance) lasso.near = { marker, distance };
+        }
       }
+      if (!anchor || !selected.has(anchor)) setAnchor(lasso.near?.marker ?? null);
       node.remove();
       // the frame was no tap: no zoom on the room under it
       suppressTap = true;
@@ -839,6 +891,7 @@ export function renderFloorplan(board, dashboardId) {
     node.dataset.device = marker.deviceId;
     nodeOf.set(marker, node);
     if (selected.has(marker)) node.classList.add('is-selected');
+    if (anchor === marker) node.classList.add('is-anchor');
     node.style.left = `${marker.x * 100}%`;
     node.style.top = `${marker.y * 100}%`;
     const dot = el('button', 'fp-dot');
@@ -889,6 +942,7 @@ export function renderFloorplan(board, dashboardId) {
       event.stopPropagation();
       floor().markers = floor().markers.filter((m) => m.id !== marker.id);
       selected.delete(marker);
+      if (anchor === marker) setAnchor([...selected][0] ?? null);
       drawAlignBar();
       node.remove();
       save(true);
@@ -942,6 +996,8 @@ export function renderFloorplan(board, dashboardId) {
         if (moved) {
           for (const { m } of group) keep(m);
           save();
+        } else if (selected.has(marker)) {
+          setAnchor(marker);
         }
         return;
       }
