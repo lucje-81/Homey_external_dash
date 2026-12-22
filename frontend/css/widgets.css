@@ -788,7 +788,9 @@ html.floorplan .board { display: block; overflow: hidden; padding: 0 16px 16px; 
 /* a room plan (SVG with rooms): inline, one badge per room, zoom on a room */
 .fp-picture[hidden] { display: none; }
 .fp-rooms { position: absolute; inset: 0; }
-.fp-plan { display: block; width: 100%; height: 100%; border-radius: 14px; }
+.fp-plan { display: block; width: 100%; height: 100%; border-radius: 14px; overflow: visible; }
+/* what lies outside the plan's frame (a garden) shows up to the edge of the card */
+.fp.has-rooms .fp-stage { overflow: visible; }
 .fp-plan .room { cursor: pointer; transition: fill-opacity .25s; }
 .fp-plan #plan, .fp-plan #labels { pointer-events: none; }
 .fp-plan .room.is-lit { fill-opacity: .42; }

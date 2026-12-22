@@ -619,7 +619,8 @@ export function renderFloorplan(board, dashboardId) {
     const W = stage.offsetWidth;
     const H = stage.offsetHeight;
     const { u0, v0, u1, v1 } = zoomed.box;
-    const scale = Math.max(1, Math.min(stageWrap.clientWidth * 0.92 / ((u1 - u0) * W), stageWrap.clientHeight * 0.92 / ((v1 - v0) * H), 8));
+    // a room larger than the plan's frame (a garden around the house): zoomed out to show it whole
+    const scale = Math.max(0.15, Math.min(stageWrap.clientWidth * 0.92 / ((u1 - u0) * W), stageWrap.clientHeight * 0.92 / ((v1 - v0) * H), 8));
     const x = stageWrap.clientWidth / 2 - stage.offsetLeft - scale * ((u0 + u1) / 2) * W;
     const y = stageWrap.clientHeight / 2 - stage.offsetTop - scale * ((v0 + v1) / 2) * H;
     stage.style.transform = `translate(${x}px, ${y}px) scale(${scale})`;
@@ -643,16 +644,40 @@ export function renderFloorplan(board, dashboardId) {
     const { u0, v0, u1, v1 } = zoomed.box;
     const W = stage.offsetWidth * (u1 - u0);
     const H = stage.offsetHeight * (v1 - v0);
-    const cols = Math.max(1, Math.min(devices.length, Math.round(Math.sqrt(devices.length * W / Math.max(H, 1)))));
-    const rows = Math.ceil(devices.length / cols);
+    // a grid over the room, only the spots that lie in it (a room can be L-shaped, or a garden around the house)
+    const path = rooms.find((room) => room.name === zoomed.name)?.path;
+    const vb = planSvg?.viewBox.baseVal;
+    const inRoom = (x, y) => {
+      if (!path || !vb || typeof path.isPointInFill !== 'function') return true;
+      try {
+        return path.isPointInFill(new DOMPoint(vb.x + x * vb.width, -(vb.y + y * vb.height)));
+      } catch {
+        return true;
+      }
+    };
+    let spots = [];
+    for (let density = 1; density <= 4 && spots.length < devices.length; density += 1) {
+      const n = devices.length * density * density;
+      const cols = Math.max(1, Math.min(n, Math.round(Math.sqrt(n * W / Math.max(H, 1)))));
+      const rows = Math.ceil(n / cols);
+      spots = [];
+      for (let row = 0; row < rows; row += 1) {
+        for (let col = 0; col < cols; col += 1) {
+          const x = u0 + (u1 - u0) * (0.12 + 0.76 * (cols === 1 ? 0.5 : col / (cols - 1)));
+          const y = v0 + (v1 - v0) * (0.18 + 0.64 * (rows === 1 ? 0.5 : row / (rows - 1)));
+          if (inRoom(x, y)) spots.push({ x, y });
+        }
+      }
+    }
+    if (spots.length === 0) spots = [{ x: (u0 + u1) / 2, y: (v0 + v1) / 2 }];
     devices.forEach((device, i) => {
-      const col = i % cols;
-      const row = Math.floor(i / cols);
+      // spread over the spots that are free
+      const spot = spots[Math.min(spots.length - 1, Math.floor((i + 0.5) * spots.length / devices.length))];
       const marker = {
         id: `auto-${device.id}`.slice(0, 64),
         deviceId: device.id,
-        x: u0 + (u1 - u0) * (0.12 + 0.76 * (cols === 1 ? 0.5 : col / (cols - 1))),
-        y: v0 + (v1 - v0) * (0.18 + 0.64 * (rows === 1 ? 0.5 : row / (rows - 1))),
+        x: spot.x,
+        y: spot.y,
         auto: true,
       };
       autoMarkers.push(marker);
