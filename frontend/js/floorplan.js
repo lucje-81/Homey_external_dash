@@ -126,7 +126,7 @@ function markerState(device) {
   if (temperature && !caps.onoff) return { kind: 'temp', text: temperature };
   if (caps.onoff) {
     const on = caps.onoff.value === true;
-    const dim = on && caps.dim?.value != null ? `${Math.round(caps.dim.value * 100)}%` : null;
+    const dim = on && caps.dim?.value != null ? Math.round(caps.dim.value * 100) : null;
     return { kind: on ? 'on' : 'off', text: temperature ?? null, dim };
   }
   if (caps.windowcoverings_set?.value != null) return { kind: 'off', text: formatCapability(caps.windowcoverings_set) };
@@ -1026,10 +1026,18 @@ export function renderFloorplan(board, dashboardId) {
       dot.replaceChildren(s.kind === 'temp' ? el('span', 'fp-temp', s.text) : s.gate ? gateIcon(s.gate) : deviceIcon(device, 'fp-icon'));
       label.textContent = '';
       label.append(el('span', 'fp-name', device.name));
-      const extra = s.kind === 'temp' ? null : (s.dim ?? s.text);
+      // the dim level fills the symbol from below (as a text it made the device jump up)
+      if (s.dim != null) {
+        node.dataset.dim = String(s.dim);
+        node.style.setProperty('--dim', `${s.dim}%`);
+      } else {
+        delete node.dataset.dim;
+        node.style.removeProperty('--dim');
+      }
+      const extra = s.kind === 'temp' ? null : s.text;
       if (extra) label.append(el('span', 'fp-extra', extra));
-      dot.title = device.name;
-      dot.setAttribute('aria-label', `${device.name}${s.label ? `, ${s.label}` : ''}`);
+      dot.title = s.dim != null ? `${device.name} · ${s.dim}%` : device.name;
+      dot.setAttribute('aria-label', `${device.name}${s.label ? `, ${s.label}` : ''}${s.dim != null ? `, ${s.dim}%` : ''}`);
     };
     update();
     if (device) cleanupList.push(watchDevice(device, update));
