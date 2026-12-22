@@ -101,11 +101,55 @@ export function renderFloorplan(board, dashboardId) {
   let rooms = [];
 
   let saveTimer = null;
-  const save = (now = false) => {
+  // Undo and redo (edit mode): every change that is saved is a step; a drag of several devices is one step
+  const history = [JSON.stringify(plan)];
+  let step = 0;
+  const persist = (now) => {
     clearTimeout(saveTimer);
     const run = () => saveFloorplan(dashboardId, plan).catch((error) => toast(error.message));
     if (now) run(); else saveTimer = setTimeout(run, 600);
   };
+  const save = (now = false) => {
+    const json = JSON.stringify(plan);
+    if (json !== history[step]) {
+      history.splice(step + 1);
+      history.push(json);
+      if (history.length > 80) history.shift();
+      step = history.length - 1;
+      drawUndo();
+    }
+    persist(now);
+  };
+  const back = (to) => {
+    if (to < 0 || to >= history.length || to === step) return;
+    step = to;
+    const snapshot = JSON.parse(history[step]);
+    for (const key of Object.keys(plan)) delete plan[key];
+    Object.assign(plan, snapshot);
+    if (!plan.floors.some((f) => f.id === floorId)) floorId = plan.floors[0]?.id;
+    root.classList.toggle('show-names', plan.showNames !== false);
+    zoomed = null;
+    clearSelection();
+    persist(true);
+    drawBar();
+    drawFloor();
+  };
+  const undo = () => back(step - 1);
+  const redo = () => back(step + 1);
+  let undoButton = null;
+  let redoButton = null;
+  function drawUndo() {
+    if (undoButton) undoButton.disabled = step === 0;
+    if (redoButton) redoButton.disabled = step >= history.length - 1;
+  }
+  const onUndoKey = (event) => {
+    if (!isEditing() || !root.isConnected || event.target.closest?.('input, textarea, select, dialog')) return;
+    const key = event.key.toLowerCase();
+    if (!(event.ctrlKey || event.metaKey)) return;
+    if (key === 'z' && !event.shiftKey) { event.preventDefault(); undo(); }
+    else if (key === 'y' || (key === 'z' && event.shiftKey)) { event.preventDefault(); redo(); }
+  };
+  document.addEventListener('keydown', onUndoKey);
 
   const root = el('div', 'fp');
   root.classList.toggle('show-names', plan.showNames !== false);
@@ -171,6 +215,13 @@ export function renderFloorplan(board, dashboardId) {
       tools.append(b);
       return b;
     };
+    undoButton = button('↶', () => undo(), 'fp-undo');
+    undoButton.title = `${t('Undo')} (Ctrl+Z)`;
+    undoButton.setAttribute('aria-label', t('Undo'));
+    redoButton = button('↷', () => redo(), 'fp-undo');
+    redoButton.title = `${t('Redo')} (Ctrl+Y)`;
+    redoButton.setAttribute('aria-label', t('Redo'));
+    drawUndo();
     button(t('Add device'), () => pickDevice());
     button(t('Plan picture'), () => chooser.click());
     // drawn from a DXF: choose other layers or another colour
@@ -943,6 +994,7 @@ export function renderFloorplan(board, dashboardId) {
   drawBar();
   drawFloor();
   return () => {
+    document.removeEventListener('keydown', onUndoKey);
     clearTimeout(saveTimer);
     loadToken += 1;
     markerCleanups.forEach((fn) => fn?.());
