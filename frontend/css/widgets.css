@@ -802,7 +802,6 @@ html.floorplan .board { display: block; overflow: hidden; padding: 0 16px 16px; 
 .fp-marker, .fp-badge { pointer-events: auto; }
 .fp.has-rooms .fp-marker { transform: translate(-50%, -50%) scale(calc(1 / var(--fp-zoom, 1))); }
 html:not(.editing) .fp.has-rooms:not(.is-zoomed) .fp-markers { display: none; }
-.fp-marker.is-auto .fp-remove { display: none !important; }
 /* edit mode: a frame to select devices, then move them together */
 html.editing .fp-stage { touch-action: none; user-select: none; -webkit-user-select: none; }
 .fp-lasso { position: absolute; z-index: 5; pointer-events: none; border: 1.5px dashed #5aa9ff; border-radius: 4px; background: color-mix(in srgb, #5aa9ff 14%, transparent); }

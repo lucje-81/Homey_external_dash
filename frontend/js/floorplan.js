@@ -637,7 +637,8 @@ export function renderFloorplan(board, dashboardId) {
     drawAlignBar();
     autoMarkers = [];
     if (!zoomed?.zoneId) return;
-    const placed = new Set(plan.floors.flatMap((f) => f.markers.map((m) => m.deviceId)));
+    // placed on a floor, or taken off this one: not laid out
+    const placed = new Set([...plan.floors.flatMap((f) => f.markers.map((m) => m.deviceId)), ...(floor()?.hidden ?? [])]);
     const devices = zoneDevices(zoomed.zoneId, { recursive: true }).filter((device) => !placed.has(device.id))
       .sort((a, b) => a.name.localeCompare(b.name));
     if (devices.length === 0) return;
@@ -940,7 +941,14 @@ export function renderFloorplan(board, dashboardId) {
 
     remove.addEventListener('click', (event) => {
       event.stopPropagation();
-      floor().markers = floor().markers.filter((m) => m.id !== marker.id);
+      const f = floor();
+      if (marker.auto) {
+        autoMarkers = autoMarkers.filter((a) => a !== marker);
+      } else {
+        f.markers = f.markers.filter((m) => m.id !== marker.id);
+      }
+      // taken off: it does not come back in the room's grid (until it is added again)
+      if (!f.markers.some((m) => m.deviceId === marker.deviceId)) f.hidden = [...new Set([...(f.hidden ?? []), marker.deviceId])];
       selected.delete(marker);
       if (anchor === marker) setAnchor([...selected][0] ?? null);
       drawAlignBar();
@@ -1051,6 +1059,7 @@ export function renderFloorplan(board, dashboardId) {
             const at = zoomed?.box;
             const marker = { id: newId(), deviceId: d.id, x: at ? (at.u0 + at.u1) / 2 : 0.5, y: at ? (at.v0 + at.v1) / 2 : 0.5 };
             floor().markers.push(marker);
+            if (floor().hidden) floor().hidden = floor().hidden.filter((id) => id !== d.id);
             drawMarker(marker);
             layer.querySelector(`.fp-marker.is-auto[data-device="${CSS.escape(d.id)}"]`)?.remove();
             save(true);

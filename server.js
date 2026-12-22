@@ -472,6 +472,10 @@ function cleanFloorplan(body) {
     } } : {}),
     // a room plan (an SVG with a <path class="room" data-name="…"> per room): rooms clickable, matched to zones by name
     ...(floor.rooms === true && /\.svg$/.test(floor.image ?? '') ? { rooms: true } : {}),
+    // devices taken off this plan: not laid out again in their room when zoomed in
+    ...(Array.isArray(floor.hidden) && floor.hidden.length ? {
+      hidden: [...new Set(floor.hidden.filter((id) => typeof id === 'string' && /^[\w.:-]{1,64}$/.test(id)))].slice(0, 500),
+    } : {}),
     markers: (Array.isArray(floor.markers) ? floor.markers : []).slice(0, 300)
       .filter((m) => id(m?.id) && id(m?.deviceId) && Number.isFinite(m.x) && Number.isFinite(m.y))
       .map((m) => ({ id: m.id, deviceId: m.deviceId, x: Math.min(1, Math.max(0, m.x)), y: Math.min(1, Math.max(0, m.y)),
