@@ -593,12 +593,39 @@ export function renderFloorplan(board, dashboardId) {
   document.addEventListener('keydown', onKey);
   cleanups.push(() => document.removeEventListener('keydown', onKey));
 
+  // is a point (0..1 on the plan) inside a room's shape
+  const pointInRoom = (path, x, y) => {
+    const vb = planSvg?.viewBox.baseVal;
+    if (!path || !vb || typeof path.isPointInFill !== 'function') return true;
+    try {
+      return path.isPointInFill(new DOMPoint(vb.x + x * vb.width, -(vb.y + y * vb.height)));
+    } catch {
+      return true;
+    }
+  };
+  // zoomed in on a room: only its devices (of its zone, or placed inside it); the others wait for the overview
+  const showRoomMarkers = () => {
+    const room = zoomed && rooms.find((r) => r.name === zoomed.name);
+    const inZone = new Set(room?.zone ? zoneDevices(room.zone.id, { recursive: true }).map((d) => d.id) : []);
+    for (const marker of [...(floor()?.markers ?? []), ...autoMarkers]) {
+      const node = nodeOf.get(marker);
+      if (!node) continue;
+      const show = !room || marker.auto || inZone.has(marker.deviceId) || pointInRoom(room.path, marker.x, marker.y);
+      node.classList.toggle('is-elsewhere', !show);
+      if (!show && selected.has(marker)) {
+        selected.delete(marker);
+        node.classList.remove('is-selected');
+      }
+    }
+    drawAlignBar();
+  };
   const zoomTo = (room, animate = true) => {
     zoomed = { name: room.name, zoneId: room.zone?.id ?? null, box: room.box };
     rooms.forEach((r) => r.path.classList.toggle('is-focus', r === room));
     root.classList.add('is-zoomed');
     applyZoom(animate);
     drawAutoMarkers();
+    showRoomMarkers();
     drawBar();
   };
   const zoomOut = () => {
@@ -607,6 +634,7 @@ export function renderFloorplan(board, dashboardId) {
     root.classList.remove('is-zoomed');
     applyZoom(true);
     drawAutoMarkers();
+    showRoomMarkers();
     drawBar();
   };
   const applyZoom = (animate = true) => {
@@ -647,15 +675,7 @@ export function renderFloorplan(board, dashboardId) {
     const H = stage.offsetHeight * (v1 - v0);
     // a grid over the room, only the spots that lie in it (a room can be L-shaped, or a garden around the house)
     const path = rooms.find((room) => room.name === zoomed.name)?.path;
-    const vb = planSvg?.viewBox.baseVal;
-    const inRoom = (x, y) => {
-      if (!path || !vb || typeof path.isPointInFill !== 'function') return true;
-      try {
-        return path.isPointInFill(new DOMPoint(vb.x + x * vb.width, -(vb.y + y * vb.height)));
-      } catch {
-        return true;
-      }
-    };
+    const inRoom = (x, y) => pointInRoom(path, x, y);
     let spots = [];
     for (let density = 1; density <= 4 && spots.length < devices.length; density += 1) {
       const n = devices.length * density * density;
@@ -862,6 +882,7 @@ export function renderFloorplan(board, dashboardId) {
     if (node) {
       const r = lassoRect(event);
       for (const marker of [...(floor()?.markers ?? []), ...autoMarkers]) {
+        if (nodeOf.get(marker)?.classList.contains('is-elsewhere')) continue;
         const b = nodeOf.get(marker)?.querySelector('.fp-dot')?.getBoundingClientRect();
         if (!b) continue;
         const x = b.left + b.width / 2;
