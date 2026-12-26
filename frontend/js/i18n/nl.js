@@ -429,6 +429,7 @@ export const NL = {
   'No plan yet: tap Edit, then drop a picture of this floor here': 'Nog geen plattegrond: tik op Bewerken en sleep dan een afbeelding van deze verdieping hierheen',
   'Device not found': 'Toestel niet gevonden',
   'Drag it to its place': 'Sleep het naar zijn plaats',
+  'Drag them to their place': 'Sleep ze naar hun plaats',
   'Kind': 'Soort',
   'Columns with widgets': 'Kolommen met widgets',
   'Floor plan': 'Plattegrond',
