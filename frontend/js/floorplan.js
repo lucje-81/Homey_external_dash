@@ -8,6 +8,7 @@
 
 import { backgroundUrl, uploadPicture } from './background-editor.js';
 import { el, toast } from './dom.js';
+import { CHECK_ICON } from './icons.js';
 import { deviceIcon, formatCapability, isClass, quickActionCapability, setCapability, watchDevice } from './devices.js';
 import { t } from './i18n.js';
 import { subscribe } from './realtime.js';
@@ -1221,7 +1222,12 @@ export function renderFloorplan(board, dashboardId) {
     const close = el('button', 'sheet-close', '×');
     close.type = 'button';
     close.addEventListener('click', () => dialog.close());
-    header.append(close, el('h2', 'ws-title', t('Add device')), el('span', 'ws-action-spacer'));
+    const title = el('h2', 'ws-title', t('Add device'));
+    const add = el('button', 'ws-action');
+    add.type = 'button';
+    add.innerHTML = CHECK_ICON;
+    add.disabled = true;
+    header.append(close, title, add);
     const content = el('div', 'ws-content');
     const search = el('input', 'ws-input');
     search.type = 'search';
@@ -1234,6 +1240,34 @@ export function renderFloorplan(board, dashboardId) {
     const placed = new Set(floor().markers.map((m) => m.deviceId));
     const zones = state.data.zones ?? {};
     const devices = Object.values(state.data.devices ?? {}).sort((a, b) => a.name.localeCompare(b.name));
+    // tap rows to select several devices, then ✓ adds them all at once
+    const selected = new Set();
+    const update = () => {
+      add.disabled = !selected.size;
+      title.textContent = selected.size ? t('{count} selected', { count: selected.size }) : t('Add device');
+    };
+    add.addEventListener('click', () => {
+      if (!selected.size) return;
+      const at = zoomed?.box;
+      const cx = at ? (at.u0 + at.u1) / 2 : 0.5;
+      const cy = at ? (at.v0 + at.v1) / 2 : 0.5;
+      const step = at ? Math.min(at.u1 - at.u0, at.v1 - at.v0) * 0.08 : 0.04;
+      const ids = [...selected];
+      const cols = Math.ceil(Math.sqrt(ids.length));
+      const rows = Math.ceil(ids.length / cols);
+      ids.forEach((deviceId, i) => {
+        const x = cx + ((i % cols) - (cols - 1) / 2) * step;
+        const y = cy + (Math.floor(i / cols) - (rows - 1) / 2) * step;
+        const marker = { id: newId(), deviceId, x: Math.min(0.98, Math.max(0.02, x)), y: Math.min(0.98, Math.max(0.02, y)) };
+        floor().markers.push(marker);
+        if (floor().hidden) floor().hidden = floor().hidden.filter((id) => id !== deviceId);
+        drawMarker(marker);
+        layer.querySelector(`.fp-marker.is-auto[data-device="${CSS.escape(deviceId)}"]`)?.remove();
+      });
+      save(true);
+      dialog.close();
+      toast(t(ids.length > 1 ? 'Drag them to their place' : 'Drag it to its place'));
+    });
     const draw = () => {
       const q = search.value.trim().toLowerCase();
       list.replaceChildren(...devices
@@ -1245,16 +1279,11 @@ export function renderFloorplan(board, dashboardId) {
           const circle = el('span', 'ws-item-icon');
           circle.append(deviceIcon(d, 'ws-item-glyph'));
           row.append(circle, el('span', 'ws-label', d.name), el('span', 'ws-value', `${zones[d.zone]?.name ?? ''}${placed.has(d.id) ? ' ✓' : ''}`));
+          row.classList.toggle('is-selected', selected.has(d.id));
           row.addEventListener('click', () => {
-            const at = zoomed?.box;
-            const marker = { id: newId(), deviceId: d.id, x: at ? (at.u0 + at.u1) / 2 : 0.5, y: at ? (at.v0 + at.v1) / 2 : 0.5 };
-            floor().markers.push(marker);
-            if (floor().hidden) floor().hidden = floor().hidden.filter((id) => id !== d.id);
-            drawMarker(marker);
-            layer.querySelector(`.fp-marker.is-auto[data-device="${CSS.escape(d.id)}"]`)?.remove();
-            save(true);
-            dialog.close();
-            toast(t('Drag it to its place'));
+            if (selected.has(d.id)) selected.delete(d.id); else selected.add(d.id);
+            row.classList.toggle('is-selected', selected.has(d.id));
+            update();
           });
           return row;
         }));
