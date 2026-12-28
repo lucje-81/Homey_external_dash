@@ -800,7 +800,8 @@ dialog.fp-picker .ws-content { display: flex; flex-direction: column; overflow: 
 dialog.fp-picker .ws-input { flex: none; }
 .fp-list .ws-item.is-selected { background: color-mix(in srgb, #2f6fd6 22%, transparent); box-shadow: inset 0 0 0 2px #2f6fd6; border-radius: 12px; }
 .fp-list .ws-item.is-selected .ws-item-icon { background: #2f6fd6; }
-.fp-list { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+/* .ws-group.fp-list: sheets.css (loaded later) gives .ws-group overflow: hidden */
+.ws-group.fp-list, .fp-list { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
 /* a room plan (SVG with rooms): inline, one badge per room, zoom on a room */
 .fp-picture[hidden] { display: none; }
 .fp-rooms { position: absolute; inset: 0; }
