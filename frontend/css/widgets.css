@@ -866,7 +866,7 @@ html.editing .fp-stage { touch-action: none; user-select: none; -webkit-user-sel
 .fp-tools .fp-undo[disabled] { opacity: .35; }
 
 /* ----- Insights page (js/insights-page.js): a chart per chosen log over one period ----- */
-dialog.insights-page { width: min(1100px, calc(100vw - 24px)); height: calc(100dvh - 32px); }
+dialog.insights-page { width: calc(100vw - 24px); max-width: none; height: calc(100dvh - 24px); }
 dialog.insights-page .ws-content { padding-top: 14px; }
 .insights-add { font-size: 26px; line-height: 1; }
 .insights-periods { position: sticky; top: -14px; z-index: 1; display: flex; flex-wrap: wrap; gap: 6px; margin: -14px -22px 14px; padding: 12px 22px; background: #111219; }

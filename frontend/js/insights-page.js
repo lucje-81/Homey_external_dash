@@ -192,7 +192,7 @@ export function openInsights() {
       xTicks: timeTicks(start, end),
       stepped: isBoolean,
       color: color(id),
-      height: isBoolean ? 120 : 200,
+      height: isBoolean ? 130 : 260,
       formatValue: (value) => `${describe(value)}${unit}`,
       ariaLabel: `${log.title}, ${log.ownerName}`,
     });
