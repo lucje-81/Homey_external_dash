@@ -167,6 +167,8 @@ export function openInsights() {
     }));
     // a switch logs only its changes: hold the last state until now, so one change still draws a line
     const { start, end } = periodOf(entries, entry.resolution);
+    // a switch's log starts with its state from before the period: that one starts at the left edge
+    for (const point of points) if (point.t < start) point.t = start;
     const lastPoint = [...points].reverse().find((point) => point.v != null);
     if (isBoolean && lastPoint) points.push({ t: end, v: lastPoint.v });
     const values = points.map((point) => point.v).filter((value) => value != null);
