@@ -863,3 +863,22 @@ html.editing .fp-stage { touch-action: none; user-select: none; -webkit-user-sel
   background: var(--shortcut, #2f8fdd); color: #fff; font-size: 12px; line-height: 22px; justify-content: center; cursor: pointer; }
 .fp-tools .fp-undo { min-width: 40px; font-size: 18px; padding-left: 10px; padding-right: 10px; }
 .fp-tools .fp-undo[disabled] { opacity: .35; }
+
+/* ----- Insights page (js/insights-page.js): a chart per chosen log over one period ----- */
+dialog.insights-page { width: min(1100px, calc(100vw - 24px)); height: calc(100dvh - 32px); }
+dialog.insights-page .ws-content { padding-top: 14px; }
+.insights-add { font-size: 26px; line-height: 1; }
+.insights-periods { position: sticky; top: -14px; z-index: 1; display: flex; flex-wrap: wrap; gap: 6px; margin: -14px -22px 14px; padding: 12px 22px; background: #111219; }
+.insights-period { padding: 7px 13px; border: 0; border-radius: 16px; background: #2b2c36; color: var(--text-primary); font: inherit; font-size: 14px; cursor: pointer; }
+.insights-period.is-on { background: #2f6fd6; color: #ffffff; font-weight: 600; }
+.insights-list { display: grid; gap: 14px; }
+.insights-card { padding: 14px 16px 10px; }
+.insights-card-head { display: flex; align-items: flex-start; gap: 10px; }
+.insights-card-titles { flex: 1; min-width: 0; }
+.insights-card .chart-title { font-size: 16px; }
+.insights-card .chart-sub { margin-bottom: 6px; font-size: 14px; }
+.insights-now { color: var(--text-primary); font-weight: 600; font-variant-numeric: tabular-nums; }
+.insights-remove { flex: none; width: 30px; height: 30px; border: 0; border-radius: 50%; background: #2b2c36; color: var(--text-secondary); font-size: 18px; cursor: pointer; }
+.insights-empty { display: grid; justify-items: center; gap: 12px; padding: 60px 0; color: var(--text-secondary); }
+.insights-owner { padding: 14px 16px 6px; color: var(--text-secondary); font-size: 13px; font-weight: 700; text-transform: uppercase; letter-spacing: .03em; }
+.fp-list .insights-owner + .ws-item { border-top: 0; }

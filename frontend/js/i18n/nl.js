@@ -2,6 +2,21 @@
 // t() ingevuld. PATTERNS vertaalt teksten die de code samenstelt (een naam of getal erin), zie i18n-dom.js.
 
 export const NL = {
+  // Insights-pagina
+  Insights: 'Inzichten',
+  'Add a log': 'Grafiek toevoegen',
+  'No logs chosen yet.': 'Nog geen grafieken gekozen.',
+  'Log not found': 'Log niet gevonden',
+  'This log no longer exists.': 'Deze log bestaat niet meer.',
+  'Nothing found': 'Niets gevonden',
+  'This year': 'Dit jaar',
+  '1 h': '1 u',
+  '6 h': '6 u',
+  '24 h': '24 u',
+  '7 d': '7 d',
+  '14 d': '14 d',
+  '31 d': '31 d',
+  '2 y': '2 j',
   // Balk, status en algemeen
   'Homey Dashboards': 'Homey-dashboards',
   Connecting: 'Verbinden',

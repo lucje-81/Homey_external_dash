@@ -215,6 +215,10 @@ elke tv die op dat moment aanstaat, en haalt hem er na `CAST_SECONDS` (60) weer 
 Daarvoor is geen flow nodig, en ook de Chromecast-app van Homey niet (die verbindt met de Cast van een LG-tv niet
 altijd stabiel). Testen zonder aan te bellen: open aangemeld `/local/doorbell-cast/test`.
 
+## Inzichten
+
+In het dashboardmenu (tik op de naam bovenaan, of ⋯ bij de symbolen) opent **Inzichten** de Insights van Homey op een eigen pagina. Met **+** kies je logs: van elk toestel, elke app en Homey zelf, zoekbaar en meerdere tegelijk. Elke log krijgt een eigen grafiek, allemaal over dezelfde periode (1 uur tot 2 jaar), zodat je ze onder elkaar kunt vergelijken. Met × haal je een grafiek weg. De keuze en de periode worden per browser onthouden.
+
 ## Homey Energie
 
 Wat Homey's eigen Energie-scherm toont, als widget: voeg een **webpagina**-widget toe met het adres
