@@ -287,7 +287,8 @@ export function openInsights() {
   dialog.showModal();
   api('/api/manager/insights/log')
     .then((result) => {
-      logs = result ?? {};
+      // an array (or an object keyed by id, depending on the Homey): by log id either way
+      logs = Object.fromEntries(Object.values(result ?? {}).filter((log) => log?.id).map((log) => [log.id, log]));
       for (const [id, entry] of cards) entry.log = logs[id];
       showChosen();
       if (!choice.logs.length) pickLogs();
