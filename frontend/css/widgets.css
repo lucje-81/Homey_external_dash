@@ -873,7 +873,11 @@ dialog.insights-page .ws-content { padding-top: 14px; }
 .insights-periods { position: sticky; top: -14px; z-index: 1; display: flex; flex-wrap: wrap; gap: 6px; margin: -14px -22px 14px; padding: 12px 22px; background: #111219; }
 .insights-period { padding: 7px 13px; border: 0; border-radius: 16px; background: #2b2c36; color: var(--text-primary); font: inherit; font-size: 14px; cursor: pointer; }
 .insights-period.is-on { background: #2f6fd6; color: #ffffff; font-weight: 600; }
-.insights-list { display: grid; gap: 14px; }
+.insights-list { display: grid; gap: 14px; align-items: start; grid-template-columns: repeat(var(--columns, 1), minmax(0, 1fr)); }
+.insights-columns { display: flex; align-items: center; gap: 6px; margin-left: auto; }
+.insights-columns-label { color: var(--text-secondary); font-size: 14px; margin-right: 2px; }
+/* a phone: one chart per row, whatever is chosen */
+@media (max-width: 700px) { .insights-list { grid-template-columns: minmax(0, 1fr); } .insights-columns { display: none; } }
 .insights-card { padding: 14px 16px 10px; }
 .insights-card-head { display: flex; align-items: flex-start; gap: 10px; }
 .insights-card-titles { flex: 1; min-width: 0; }

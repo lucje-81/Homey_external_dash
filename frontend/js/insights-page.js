@@ -30,9 +30,10 @@ function loadChoice() {
     return {
       logs: Array.isArray(saved.logs) ? saved.logs.filter((id) => typeof id === 'string') : [],
       resolution: PERIODS.includes(saved.resolution) ? saved.resolution : 'last24Hours',
+      columns: [1, 2, 3, 4].includes(saved.columns) ? saved.columns : 1,
     };
   } catch {
-    return { logs: [], resolution: 'last24Hours' };
+    return { logs: [], resolution: 'last24Hours', columns: 1 };
   }
 }
 function saveChoice(choice) {
@@ -90,11 +91,34 @@ export function openInsights() {
     periods.append(chip);
   }
   const drawPeriods = () => {
-    for (const chip of periods.children) chip.classList.toggle('is-on', chip.dataset.id === choice.resolution);
+    for (const chip of periods.querySelectorAll('.insights-period')) chip.classList.toggle('is-on', chip.dataset.id === choice.resolution);
   };
   drawPeriods();
 
+  // how many charts side by side, at the right of the period chips
   const list = el('div', 'insights-list');
+  const columns = el('div', 'insights-columns');
+  columns.title = t('Columns');
+  columns.append(el('span', 'insights-columns-label', t('Columns')));
+  const drawColumns = () => {
+    list.style.setProperty('--columns', choice.columns);
+    for (const b of columns.querySelectorAll('button')) b.classList.toggle('is-on', Number(b.dataset.n) === choice.columns);
+  };
+  for (const n of [1, 2, 3, 4]) {
+    const b = el('button', 'insights-period', String(n));
+    b.type = 'button';
+    b.dataset.n = n;
+    b.setAttribute('aria-label', `${n} ${t('Columns').toLowerCase()}`);
+    b.addEventListener('click', () => {
+      choice.columns = n;
+      saveChoice(choice);
+      drawColumns();
+    });
+    columns.append(b);
+  }
+  periods.append(columns);
+  drawColumns();
+
   const content = el('div', 'ws-content');
   content.append(periods, list);
   dialog.append(header, content);
