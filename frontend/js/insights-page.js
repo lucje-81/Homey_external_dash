@@ -157,6 +157,9 @@ export function openInsights() {
       t: new Date(value.t).getTime(),
       v: value.v == null ? null : isBoolean ? (value.v ? 1 : 0) : value.v,
     }));
+    // a switch logs only its changes: hold the last state until now, so one change still draws a line
+    const lastPoint = [...points].reverse().find((point) => point.v != null);
+    if (isBoolean && lastPoint) points.push({ t: new Date(entries.end).getTime(), v: lastPoint.v });
     const values = points.map((point) => point.v).filter((value) => value != null);
     const scale = isBoolean || values.length === 0
       ? { min: 0, max: 1, ticks: [0, 1] }
@@ -174,12 +177,13 @@ export function openInsights() {
       min: scale.min,
       max: scale.max,
       yTicks: scale.ticks,
-      formatTick: isBoolean ? describe : String,
+      // the axis of a switch says on/off: its own words are too long beside the chart
+      formatTick: isBoolean ? (value) => t(value === 1 ? 'On' : 'Off') : String,
       units: isBoolean ? null : log.units,
       xTicks: timeTicks(start, end),
       stepped: isBoolean,
       color: color(id),
-      height: 200,
+      height: isBoolean ? 120 : 200,
       formatValue: (value) => `${describe(value)}${unit}`,
       ariaLabel: `${log.title}, ${log.ownerName}`,
     });
