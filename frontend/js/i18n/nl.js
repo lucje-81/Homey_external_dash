@@ -17,6 +17,7 @@ export const NL = {
   '14 d': '14 d',
   '31 d': '31 d',
   '2 y': '2 j',
+  Columns: 'Kolommen',
   // Balk, status en algemeen
   'Homey Dashboards': 'Homey-dashboards',
   Connecting: 'Verbinden',
