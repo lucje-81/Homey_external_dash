@@ -30,6 +30,7 @@ import { checkForUpdate, watchUpdates } from './updates.js';
 import { loadWidgetModes, watchWidgetModes } from './widget-modes.js';
 import { loadWidgetLayout, watchWidgetLayout } from './widget-layout.js';
 import { loadFloorplans, watchFloorplans } from './floorplan.js';
+import { insightsMenuItem } from './insights-page.js';
 
 // The dashboard name is the switch: it lists the dashboards, the shown one highlighted. Not in kiosk mode.
 function populateDashboardMenu() {
@@ -49,7 +50,7 @@ function populateDashboardMenu() {
       showDashboard(dashboard.id);
     });
     return item;
-  }), ...(getNav() === 'icons' ? [] : fullscreenMenuItem(() => toggleDashboardMenu(false))), ...carMenuItem(() => toggleDashboardMenu(false)),
+  }), ...(getNav() === 'icons' ? [] : fullscreenMenuItem(() => toggleDashboardMenu(false))), ...insightsMenuItem(() => toggleDashboardMenu(false)), ...carMenuItem(() => toggleDashboardMenu(false)),
   ...dashboardMenuItems(() => toggleDashboardMenu(false), showDashboard));
   $('dashboard-switch').toggleAttribute('data-single', dashboards.length < 2 && !canEditDashboards() && !canUseCarApp());
   refreshCarHint();
