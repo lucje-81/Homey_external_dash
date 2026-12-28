@@ -13,6 +13,14 @@ const SHORT = {
   lastHour: '1 h', last6Hours: '6 h', last24Hours: '24 h', last7Days: '7 d', last14Days: '14 d', last31Days: '31 d',
   thisYear: 'This year', last2Years: '2 y',
 };
+// Boolean logs come without start and end: the period then follows from the chosen resolution
+const SPAN = { lastHour: 1, last6Hours: 6, last24Hours: 24, last7Days: 168, last14Days: 336, last31Days: 744, last2Years: 17520 };
+function periodOf(entries, resolution) {
+  const end = entries.end ? new Date(entries.end).getTime() : Date.now();
+  if (entries.start) return { start: new Date(entries.start).getTime(), end };
+  if (resolution === 'thisYear') return { start: new Date(new Date(end).getFullYear(), 0, 1).getTime(), end };
+  return { start: end - (SPAN[resolution] ?? 24) * 3_600_000, end };
+}
 const COLORS = ['#b347ea', '#3987e5', '#e0952a', '#2ea05a', '#e0433f', '#16a3b8', '#d94f9c', '#8a8f98'];
 export const INSIGHTS_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v18h18"/><path d="M7 15l4-5 3 3 5-7"/></svg>';
 
@@ -158,14 +166,13 @@ export function openInsights() {
       v: value.v == null ? null : isBoolean ? (value.v ? 1 : 0) : value.v,
     }));
     // a switch logs only its changes: hold the last state until now, so one change still draws a line
+    const { start, end } = periodOf(entries, entry.resolution);
     const lastPoint = [...points].reverse().find((point) => point.v != null);
-    if (isBoolean && lastPoint) points.push({ t: new Date(entries.end).getTime(), v: lastPoint.v });
+    if (isBoolean && lastPoint) points.push({ t: end, v: lastPoint.v });
     const values = points.map((point) => point.v).filter((value) => value != null);
     const scale = isBoolean || values.length === 0
       ? { min: 0, max: 1, ticks: [0, 1] }
       : niceScale(Math.min(...values), Math.max(...values));
-    const start = new Date(entries.start).getTime();
-    const end = new Date(entries.end).getTime();
     const describe = (value) => (isBoolean ? formatLogValue(log, value === 1) : formatLogValue(log, value));
     const unit = log.units && !isBoolean ? ` ${log.units}` : '';
     const last = values.at(-1);
@@ -198,6 +205,7 @@ export function openInsights() {
       const entries = await api(`/api/manager/insights/log/${encodeURIComponent(entry.log.ownerUri)}/${encodeURIComponent(id)}/entry?resolution=${encodeURIComponent(resolution)}`);
       if (cards.get(id) !== entry || choice.resolution !== resolution) return;
       entry.entries = entries;
+      entry.resolution = resolution;
       draw(id);
       const delay = Math.min(Math.max(entries?.updatesIn ?? 60_000, 10_000), 600_000);
       entry.timer = setTimeout(() => loadEntries(id), delay);
@@ -260,7 +268,7 @@ export function openInsights() {
       .sort((a, b) => (a.ownerName ?? '').localeCompare(b.ownerName ?? '') || (a.title ?? '').localeCompare(b.title ?? ''));
     const drawRows = () => {
       const q = search.value.trim().toLowerCase();
-      const shown = all.filter((log) => !q || `${log.ownerName} ${log.title}`.toLowerCase().includes(q)).slice(0, 300);
+      const shown = all.filter((log) => !q || `${log.ownerName} ${log.title}`.toLowerCase().includes(q));
       rows.replaceChildren();
       let owner = null;
       for (const log of shown) {
